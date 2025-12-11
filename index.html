@@ -1,0 +1,2201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Temporary surface CO₂ comparison tool – Gravel baseline vs EU-Track with Speedlock</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-header">
+    <div class="app-title" id="app_title" data-i18n="app.title">Temporary surface CO₂ comparison: gravel baseline vs EU-Track with Speedlock</div>
+    <div class="app-lang">
+      <select id="language_select">
+        <option value="en">EN</option>
+        <option value="de">DE</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: INPUTS -->
+    <div>
+      <div class="card">
+        <h2 data-i18n="section.inputs.title">Temporary surface – gravel baseline design</h2>
+
+        <div class="section-title" data-i18n="section.project">
+          Project
+        </div>
+        <div class="muted" data-i18n="project.help">
+          Define a temporary surface (length, width, layers) and the main assumptions for your project. Use “Export project” to save this setup as JSON, and “Import project” to reload or share it.
+        </div>
+        <div class="field" style="margin-top:0.25rem;">
+          <label for="project_name" data-i18n="project.name.label">Project name</label>
+          <input id="project_name" type="text" placeholder="My surface" data-i18n-placeholder="project.name.placeholder">
+        </div>
+        <div class="button-row" style="margin-top:0.4rem;">
+          <button type="button" id="export_project" class="btn btn-secondary" data-i18n="button.export.json">Export project (JSON)</button>
+          <button type="button" id="import_project" class="btn btn-secondary" data-i18n="button.import.json">Import project (JSON)</button>
+          <button type="button" id="reset_defaults_btn" class="btn btn-secondary" data-i18n="button.reset.defaults">Reset to defaults</button>
+        </div>
+        <div class="button-row">
+          <button type="button" id="export_csv_btn" class="btn btn-primary" data-i18n="button.export.csv">Download CSV (systems)</button>
+          <button type="button" id="print_summary_btn" class="btn btn-primary" data-i18n="button.print.summary">Printable summary</button>
+        </div>
+        <input type="file" id="import_project_file" accept=".json" style="display:none;">
+
+        <div class="section-title" data-i18n="section.geometry">Geometry &amp; duration (baseline)</div>
+        <div class="grid-3">
+          <div class="field">
+            <label for="L" data-i18n="input.length.label" title="Length of one rectangle side. For roads, this follows the centreline.">
+              Surface length [m]
+            </label>
+            <input id="L" type="number" step="1" value="1000">
+          </div>
+          <div class="field">
+            <label for="W" data-i18n="input.width.label" title="Total width of road or pad. Lanes are handled internally; most users should only set this total surface width.">
+              Surface width [m]
+            </label>
+            <input id="W" type="number" step="0.5" value="5">
+          </div>
+          <div class="field">
+            <label for="T" data-i18n="input.thickness.label" title="Average compacted thickness of the gravel layer.">
+              Surface thickness [cm]
+            </label>
+            <input id="T" type="number" step="1" value="25">
+          </div>
+          <div class="field">
+            <label for="D" data-i18n="input.duration.label" title="Total project duration for which the road is in use.">
+              Project duration [months]
+            </label>
+            <input id="D" type="number" step="0.5" value="9">
+          </div>
+        </div>
+        <div class="section-title" style="margin-top:1rem;">
+          <span data-i18n="section.surface.type">Surface type (machinery &amp; geotextile)</span>
+          <span class="info-icon" onclick="toggleInfo('info-geometry-mode')">i</span>
+        </div>
+        <div id="info-geometry-mode" class="info-text" data-i18n="tooltip.geometry.mode">
+          Geometry classification: <span id="geometry_mode_summary">road (auto)</span> — ratio L/W = <span id="geometry_ratio">–</span> (road threshold = 5)<br>
+          Shape factor applied to machinery fuel: <span id="geometry_shape_factor">–</span><br>
+          <ul style="margin:0.35rem 0 0 1rem; padding:0;">
+            <li>Default (auto): the tool picks road/pad from L/W (roads near 1.0, pads up to +25% fuel). Manual override is reset when length/width change.</li>
+            <li>Road: force shape factor = 1.0 (no extra fuel). Side-wrap applied on long edges only.</li>
+            <li>Pad: force shape factor = 1.25 (maximum extra fuel for turning/inefficiency). Side-wrap applied around all edges.</li>
+            <li>You may enter machinery fuel in l/km or l/km·pass; the tool internally converts everything to l/m² so the same inputs work for both roads and pads.</li>
+            <li>For roads, “length” is the centreline distance.</li>
+            <li>For pads / areas, “length” and “width” are simply the two sides of the rectangle (orientation does not matter).</li>
+            <li>In Auto, slender shapes (L/W ≥ 5) use road-like wrap; near-square shapes use pad-like wrap.</li>
+          </ul>
+        </div>
+        <div class="muted" data-i18n="surface.type.note">
+          Surface type defaults from L/W; manual override is cleared when length or width change.
+        </div>
+        <div class="pill-row">
+          <label title="Force road classification until geometry changes.">
+            <input type="radio" name="geometry_mode" value="road">
+            <span data-i18n="surface.type.road">Road</span>
+          </label>
+          <label title="Force pad classification until geometry changes.">
+            <input type="radio" name="geometry_mode" value="pad">
+            <span data-i18n="surface.type.pad">Pad</span>
+          </label>
+        </div>
+        <div class="muted" style="margin-top:0.35rem;" data-i18n="surface.type.inline">
+          Surface type: <span id="geometry_mode_inline">–</span> · Aspect ratio r = <span id="geometry_ratio_inline">–</span> · Shape factor on machinery fuel: <span id="shape_factor_display">–</span>
+        </div>
+
+        <div class="section-title" style="margin-top:1rem;" data-i18n="section.usecase">
+          Use case / traffic intensity
+        </div>
+        <div class="muted" data-i18n="usecase.help">
+          Use cases adjust maintenance behaviour (grader cycles and additional gravel).
+          All values can still be overridden in the Advanced panel.
+        </div>
+        <div class="pill-row">
+          <label>
+            <input type="radio" name="usecase" value="light" onclick="applyUseCase('light')">
+            <span data-i18n="usecase.light">Light</span>
+          </label>
+          <label>
+            <input type="radio" name="usecase" value="medium" checked onclick="applyUseCase('medium')">
+            <span data-i18n="usecase.medium">Medium</span>
+          </label>
+          <label>
+            <input type="radio" name="usecase" value="heavy" onclick="applyUseCase('heavy')">
+            <span data-i18n="usecase.heavy">Heavy</span>
+          </label>
+          <label>
+            <input type="radio" name="usecase" value="custom" onclick="applyUseCase('custom')">
+            <span data-i18n="usecase.custom">Custom</span>
+          </label>
+        </div>
+
+        <div class="section-title" style="margin-top:1rem;" data-i18n="section.distances">
+          Material haul distances (baseline &amp; EU-Track)
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label for="dsoil_out" data-i18n="input.dsoil_out.label">
+              Soil transport distance [km]
+              <span class="info-icon" onclick="toggleInfo('info-dsoil-out')">i</span>
+            </label>
+            <input id="dsoil_out" type="number" step="1" value="5">
+            <div id="info-dsoil-out" class="info-text" data-i18n="tooltip.dsoil_out">
+              Distance that stripped soil must be hauled to a temporary storage or disposal site.
+            </div>
+          </div>
+          <div class="field">
+            <label for="dgravel_in" data-i18n="input.dgravel_in.label">
+              Gravel delivery distance [km]
+              <span class="info-icon" onclick="toggleInfo('info-dgravel-in')">i</span>
+            </label>
+            <input id="dgravel_in" type="number" step="1" value="30">
+            <div id="info-dgravel-in" class="info-text" data-i18n="tooltip.dgravel_in">
+              One-way trucking distance from the gravel quarry to the construction site.
+              This is usually the largest emission driver for gravel roads because every tonne must be delivered by truck.
+            </div>
+          </div>
+          <div class="field">
+            <label for="dgravel_out" data-i18n="input.dgravel_out.label">
+              Gravel removal distance [km]
+              <span class="info-icon" onclick="toggleInfo('info-dgravel-out')">i</span>
+            </label>
+            <input id="dgravel_out" type="number" step="1" value="30">
+            <div id="info-dgravel-out" class="info-text" data-i18n="tooltip.dgravel_out">
+              Distance gravel is hauled away at the end of the project (only the portion selected for removal).
+              If gravel must be taken far off-site, haul-out emissions can be very significant.
+            </div>
+          </div>
+          <div class="field">
+            <label for="EUT_d_mats_truck_km" data-i18n="input.eut_d_mats_truck_km.label">
+              EU-Track mats delivery distance [km]
+              <span class="info-icon" onclick="toggleInfo('info-eut-d-mats-truck')">i</span>
+            </label>
+            <input id="EUT_d_mats_truck_km" type="number" step="1" value="200">
+            <div id="info-eut-d-mats-truck" class="info-text" data-i18n="tooltip.eut_d_mats_truck_km">
+              One-way trucking distance from the EU-Track storage / manufacturing location to the project site.
+              This only affects EU-Track transport emissions, not the gravel baseline.
+            </div>
+          </div>
+        </div>
+
+        <div class="toggle-advanced" id="toggle-advanced" onclick="toggleAdvanced()" data-i18n="section.advanced.toggle">
+          Advanced parameters
+        </div>
+
+        <div id="advanced">
+          <div class="advanced-block">
+            <div class="section-title" data-i18n="section.emissionfactors">
+              Emission factors
+              <span class="info-icon" onclick="toggleInfo('info-ef')">i</span>
+            </div>
+            <div id="info-ef" class="info-text" data-i18n="tooltip.ef">
+              Emission factors describe how much CO₂ is released per unit of activity (fuel burned or material transported).
+              They determine the carbon intensity of your project but do not change physical quantities like fuel use or material volumes.
+              Adjust these values if regional or project-specific data is available.
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="EFtrans_tkm" data-i18n="input.EFtrans_tkm.label">
+                  Transport emission factor [kg CO₂ / t·km]
+                  <span class="info-icon" onclick="toggleInfo('info-eftrans')">i</span>
+                </label>
+                <input id="EFtrans_tkm" type="number" step="0.01" value="0.1">
+                <div id="info-eftrans" class="info-text" data-i18n="tooltip.eftrans">
+                  CO₂ emitted per tonne of material transported one kilometre by truck.
+                </div>
+              </div>
+              <div class="field">
+                <label for="EFdiesel" data-i18n="input.EFdiesel.label">
+                  Diesel emission factor [kg CO₂ / l]
+                  <span class="info-icon" onclick="toggleInfo('info-efdiesel')">i</span>
+                </label>
+                <input id="EFdiesel" type="number" step="0.01" value="2.68">
+                <div id="info-efdiesel" class="info-text" data-i18n="tooltip.efdiesel">
+                  CO₂ emitted for every litre of diesel burned by construction machinery.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="advanced-block">
+            <div class="section-title" data-i18n="section.soil">
+              Soil (strip &amp; removal)
+              <span class="info-icon" onclick="toggleInfo('info-soil')">i</span>
+            </div>
+            <div id="info-soil" class="info-text" data-i18n="tooltip.soil">
+              Soil works account for removing the topsoil at the start of the project and restoring it at the end.
+              These steps involve excavation, temporary storage or transport, and final respreading to return the land to its original condition.
+              Soil handling can contribute significantly to emissions when volumes or transport distances are high.
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="Tsoil" data-i18n="input.Tsoil.label">
+                  Soil stripping depth [cm]
+                  <span class="info-icon" onclick="toggleInfo('info-tsoil')">i</span>
+                </label>
+                <input id="Tsoil" type="number" step="1" value="25">
+                <div id="info-tsoil" class="info-text" data-i18n="tooltip.tsoil">
+                  Depth of topsoil removed before gravel installation; deeper removal increases soil volume and fuel use.
+                </div>
+              </div>
+              <div class="field">
+                <label for="rho_soil" data-i18n="input.rho_soil.label">
+                  Soil density [t/m³]
+                  <span class="info-icon" onclick="toggleInfo('info-rho-soil')">i</span>
+                </label>
+                <input id="rho_soil" type="number" step="0.1" value="1.5">
+                <div id="info-rho-soil" class="info-text" data-i18n="tooltip.rho_soil">
+                  Mass of excavated soil per cubic metre, used to estimate truck loads and transport emissions.
+                </div>
+              </div>
+              <div class="field">
+                <label for="Fsoil_strip_m3" data-i18n="input.Fsoil_strip_m3.label">
+                  Fuel for soil stripping [l/m³]
+                  <span class="info-icon" onclick="toggleInfo('info-fsoil-strip')">i</span>
+                </label>
+                <input id="Fsoil_strip_m3" type="number" step="0.01" value="0.6">
+                <div id="info-fsoil-strip" class="info-text" data-i18n="tooltip.fsoil_strip">
+                  Diesel used by excavators/dozers per cubic metre of soil removed.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="advanced-block">
+            <div class="section-title">
+              Gravel (production, delivery &amp; construction)
+              <span class="info-icon" onclick="toggleInfo('info-gravel')">i</span>
+            </div>
+            <div id="info-gravel" class="info-text" data-i18n="tooltip.gravel">
+              This section covers the full life-cycle of gravel: extraction and processing at the quarry, transport to the site,
+              and on-site construction activities such as spreading, shaping, and compaction.
+              Transport often dominates the footprint, especially when gravel must be hauled over longer distances.
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="Fbuild_km" data-i18n="input.Fbuild_km.label">
+                  Construction machinery fuel [l/km] (2.5 m strip)
+                  <span class="info-icon" onclick="toggleInfo('info-fbuild')">i</span>
+                </label>
+                <input id="Fbuild_km" type="number" step="1" value="300">
+                <div id="info-fbuild" class="info-text" data-i18n="tooltip.Fbuild_km">
+                  Total construction machinery fuel per kilometre for a 2.5 m wide working strip. Internally converted to l/m².
+                </div>
+              </div>
+              <div class="field">
+                <label for="Fbuild_m2" data-i18n="input.Fbuild_m2.label">
+                  Construction machinery fuel (area, derived) [l/m²]
+                  <span class="info-icon" onclick="toggleInfo('info-fbuild-m2')">i</span>
+                </label>
+                <input id="Fbuild_m2" type="number" step="0.001" value="0.12" readonly tabindex="-1" class="derived-field">
+                <div id="info-fbuild-m2" class="info-text" data-i18n="tooltip.Fbuild_m2">
+                  Area-based diesel use for construction. Auto-derived from Fbuild_km using a fixed 2.5 m reference strip; read-only for transparency.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="advanced-block">
+            <div class="section-title">
+              Aggregate origin and recycling
+              <span class="info-icon" onclick="toggleInfo('info-agg-origin')">i</span>
+            </div>
+            <div id="info-agg-origin" class="info-text" data-i18n="tooltip.agg.origin">
+              Split the total gravel mass between virgin, reused aggregate and recycled aggregate (RCA / masonry). Reused + recycled shares can never exceed 100%; any remaining share is treated as virgin aggregate. Default production EFs (adjustable): virgin aggregate 3.0 kg CO₂e/t (cradle-to-gate), reused aggregate 1.3 kg CO₂e/t (additional processing only), recycled aggregate 2.0 kg CO₂e/t (gate-to-gate from rubble at the recycling plant). Based on central-European LCAs/EPDs (see Sources &amp; References).
+            </div>
+
+            <div class="agg-origin-grid">
+              <div class="agg-origin-block agg-origin-virgin">
+                <h4 data-i18n="agg.virgin.title">Virgin aggregate</h4>
+                <p class="agg-origin-note" data-i18n="agg.virgin.note">Natural gravel or crushed rock used directly for this surface.</p>
+                <div class="field">
+                  <label for="EF_agg_prod_virgin_kgCO2_per_t" data-i18n="agg.virgin.ef.label">
+                    Virgin aggregate emission factor [kg CO₂/t]
+                    <span class="info-icon" onclick="toggleInfo('info-agg-virgin-ef')">i</span>
+                  </label>
+                  <input id="EF_agg_prod_virgin_kgCO2_per_t" type="number" step="0.1" value="3.0">
+                  <div id="info-agg-virgin-ef" class="info-text" data-i18n="adv.EF_agg_virgin.tooltip">
+                    CO₂ emitted per tonne of virgin aggregate produced (quarrying, crushing, processing).
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="rho_agg_virgin">
+                    Virgin aggregate density [t/m³]
+                    <span class="info-icon" onclick="toggleInfo('info-rho-agg-virgin')">i</span>
+                  </label>
+                  <input id="rho_agg_virgin" type="number" step="0.1" value="1.8">
+                  <div id="info-rho-agg-virgin" class="info-text" data-i18n="adv.rho_agg_virgin.tooltip">
+                    Typical compacted density for virgin aggregate; used to convert volume into mass and transport loads.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="dgravel_in" data-i18n="agg.virgin.distance.label">
+                    Virgin aggregate transport distance [km]
+                  </label>
+                  <input id="dgravel_in" type="number" step="1" value="30">
+                </div>
+              </div>
+
+              <div class="agg-origin-block agg-origin-reused">
+                <h4 data-i18n="agg.reused.title">Reused aggregate</h4>
+                <p class="agg-origin-note" data-i18n="agg.reused.note">Aggregate reuse (e.g. gravel removed and then reused with minimal reprocessing).</p>
+                <div class="field">
+                  <label for="share_reused_pct" data-i18n="agg.reused.share.label">
+                    Reused aggregate share [% of total gravel mass]
+                  </label>
+                  <input id="share_reused_pct"
+                         type="number"
+                         min="0"
+                         max="100"
+                         step="1"
+                         value="0">
+                </div>
+                <div class="field">
+                  <label for="EF_agg_prod_reused_kgCO2_per_t">
+                    Reused aggregate emission factor [kg CO₂/t]
+                    <span class="info-icon" onclick="event.stopPropagation(); toggleInfo('info-agg-reused');" title="Default 1.3 kg CO₂e per tonne for reused aggregate (additional processing step, gate-to-gate). Based on LCAs showing that aggregate reuse can reduce life-cycle GHG emissions to about 40–45% of natural aggregate (e.g. Wang et al. 2017, reuse in overpass reconstruction), combined with central-European virgin aggregate footprints around 2.5–3.0 kg CO₂e/t. Override if you have project-specific data.">i</span>
+                  </label>
+                  <input id="EF_agg_prod_reused_kgCO2_per_t"
+                         type="number"
+                         step="0.1"
+                         value="1.3">
+                  <div id="info-agg-reused" class="info-text" data-i18n="adv.EF_agg_reused.tooltip">
+                    Default 1.3 kg CO₂e per tonne for reused aggregate (additional processing step, gate-to-gate). Based on LCAs showing that aggregate reuse can reduce life-cycle GHG emissions to about 40–45% of natural aggregate (e.g. Wang et al. 2017, reuse in overpass reconstruction), combined with central-European virgin aggregate footprints around 2.5–3.0 kg CO₂e/t. Override if you have project-specific data.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="rho_agg_reused">
+                    Reused aggregate density [t/m³]
+                    <span class="info-icon" onclick="toggleInfo('info-rho-agg-reused')">i</span>
+                  </label>
+                  <input id="rho_agg_reused" type="number" step="0.1" value="1.8">
+                  <div id="info-rho-agg-reused" class="info-text" data-i18n="adv.rho_agg_reused.tooltip">
+                    Estimated density for reused aggregate streams; adjust if reused material is lighter or heavier than virgin.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="d_gravel_reused_km" data-i18n="agg.reused.distance.label">
+                    Reused aggregate transport distance [km]
+                  </label>
+                  <input id="d_gravel_reused_km"
+                         type="number"
+                         step="1"
+                         value="0">
+                </div>
+              </div>
+
+              <div class="agg-origin-block agg-origin-recycled">
+                <h4 data-i18n="agg.recycled.title">Recycled aggregate (RCA / masonry)</h4>
+                <p class="agg-origin-note" data-i18n="agg.recycled.note">Recycled concrete or masonry aggregate supplied from a recycling plant.</p>
+                <div class="field">
+                  <label for="share_recycled_pct" data-i18n="agg.recycled.share.label">
+                    Recycled aggregate share [% of total gravel mass]
+                  </label>
+                  <input id="share_recycled_pct"
+                         type="number"
+                         min="0"
+                         max="100"
+                         step="1"
+                         value="0">
+                </div>
+                <div class="field">
+                  <label for="EF_agg_prod_recycled_kgCO2_per_t">
+                    Recycled aggregate emission factor [kg CO₂/t]
+                    <span class="info-icon" onclick="event.stopPropagation(); toggleInfo('info-agg-recycled');" title="Default 2.0 kg CO₂e per tonne for recycled concrete or masonry aggregate (gate-to-gate from rubble arrival at the recycling plant). This lies between values reported for recycled aggregates in European LCAs and EPDs, e.g. approx. 1.85 kg CO₂e/t in Bampanis &amp; Vasilatos 2023 (Greece) and ~2.2 kg CO₂e/t in the Swiss CLEAR EPD (2019). Override if your recycling plant publishes its own EPD.">i</span>
+                  </label>
+                  <input id="EF_agg_prod_recycled_kgCO2_per_t"
+                         type="number"
+                         step="0.1"
+                         value="2.0">
+                  <div id="info-agg-recycled" class="info-text" data-i18n="adv.EF_agg_recycled.tooltip">
+                    Default 2.0 kg CO₂e per tonne for recycled concrete or masonry aggregate (gate-to-gate from rubble arrival at the recycling plant). This lies between values reported for recycled aggregates in European LCAs and EPDs, e.g. approx. 1.85 kg CO₂e/t in Bampanis &amp; Vasilatos 2023 (Greece) and ~2.2 kg CO₂e/t in the Swiss CLEAR EPD (2019). Override if your recycling plant publishes its own EPD.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="rho_agg_recycled">
+                    Recycled aggregate density [t/m³]
+                    <span class="info-icon" onclick="toggleInfo('info-rho-agg-recycled')">i</span>
+                  </label>
+                  <input id="rho_agg_recycled" type="number" step="0.1" value="1.8">
+                  <div id="info-rho-agg-recycled" class="info-text" data-i18n="adv.rho_agg_recycled.tooltip">
+                    Density assumption for recycled aggregate (e.g. RCA/masonry); adjust if your material is lighter or heavier.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="d_gravel_recycled_km" data-i18n="agg.recycled.distance.label">
+                    Recycled aggregate transport distance [km]
+                  </label>
+                  <input id="d_gravel_recycled_km"
+                         type="number"
+                         step="1"
+                         value="0">
+                </div>
+              </div>
+            </div>
+
+            <div class="muted" id="aggregate_share_hint" style="margin-top:0.3rem;" data-i18n="agg.share.hint">
+              Note: Reused share + recycled share will be limited to max. 100% of total gravel mass.
+              Remaining share (if any) is treated as virgin aggregate.
+            </div>
+          </div>
+
+          <div class="advanced-block">
+            <div class="section-title">
+              Geotextile
+              <span class="info-icon" onclick="toggleInfo('info-geo')">i</span>
+            </div>
+            <div id="info-geo" class="info-text" data-i18n="tooltip.geo">
+              Geotextile is an optional separation layer placed between soil and gravel to improve stability.
+              Its carbon footprint comes from the material itself and the transport required to deliver it to the site.
+              If your design does not require geotextile, set this section to zero. The tool optionally accounts for geotextile being wrapped up the side faces. This increases material use for pads and narrow roads where edge containment is required.
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="UsageGeo" data-i18n="input.UsageGeo.label">
+                  Use geotextile?
+                  <span class="info-icon" onclick="toggleInfo('info-usage-geo')">i</span>
+                </label>
+                <div class="toggle-switch" id="UsageGeo_toggle_wrapper">
+                  <input id="UsageGeo_toggle" type="checkbox" checked>
+                  <div class="toggle-background"></div>
+                  <span class="toggle-slider"></span>
+                </div>
+                <span id="UsageGeo_label" class="muted" style="margin-top:0.2rem; display:inline-block;" data-i18n="toggle.yes">Yes</span>
+                <input id="UsageGeo" type="hidden" value="1">
+                <div id="info-usage-geo" class="info-text" data-i18n="tooltip.usage_geo">
+                  Set to 1 if a geotextile layer is installed; 0 if no geotextile is used.
+                </div>
+              </div>
+              <div class="field">
+                <label for="foverlap" data-i18n="input.foverlap.label">
+                  Geotextile overlap [%]
+                  <span class="info-icon" onclick="toggleInfo('info-foverlap')">i</span>
+                </label>
+                <input id="foverlap" type="number" step="1" value="10">
+                <div id="info-foverlap" class="info-text" data-i18n="tooltip.foverlap">
+                  Additional fabric needed where rolls overlap during installation.
+                </div>
+              </div>
+              <div class="field">
+                <label for="SideWrap_cm" data-i18n="input.SideWrap_cm.label">
+                  Side wrap height [cm]
+                  <span class="info-icon" onclick="toggleInfo('info-sidewrap')">i</span>
+                </label>
+                <input id="SideWrap_cm" type="number" step="0.5" value="12.5">
+                <div id="info-sidewrap" class="info-text" data-i18n="tooltip.sidewrap">
+                  Optional height to which the geotextile is wrapped up the sides of the surface. 0 = fabric only under the base. Typical values: 0–T. Default is 0.5 × base thickness.
+                </div>
+              </div>
+              <div class="field">
+                <label for="mgeo_areal" data-i18n="input.mgeo_areal.label">
+                  Geotextile mass [kg/m²]
+                  <span class="info-icon" onclick="toggleInfo('info-mgeo')">i</span>
+                </label>
+                <input id="mgeo_areal" type="number" step="0.01" value="0.3">
+                <div id="info-mgeo" class="info-text" data-i18n="tooltip.mgeo">
+                  Weight per square metre of the geotextile material, used to calculate production emissions.
+                </div>
+              </div>
+              <div class="field">
+                <label for="EFgeo_prod" data-i18n="input.EFgeo_prod.label">
+                  Geotextile production emission factor [kg CO₂ / kg]
+                  <span class="info-icon" onclick="toggleInfo('info-efgeo')">i</span>
+                </label>
+                <input id="EFgeo_prod" type="number" step="0.1" value="4">
+                <div id="info-efgeo" class="info-text" data-i18n="tooltip.efgeo">
+                  CO₂ released when producing one kilogram of geotextile polymer (PP/PET).
+                </div>
+              </div>
+              <div class="field">
+                <label for="dgeo" data-i18n="input.dgeo.label">
+                  Geotextile transport distance [km]
+                  <span class="info-icon" onclick="toggleInfo('info-dgeo')">i</span>
+                </label>
+                <input id="dgeo" type="number" step="1" value="50">
+                <div id="info-dgeo" class="info-text" data-i18n="tooltip.dgeo">
+                  Distance the geotextile rolls must travel from manufacturer or distributor to the project site.
+                </div>
+              </div>
+            </div>
+
+            <div id="no-geo-effects">
+              <div class="section-title">
+                No geotextile effects
+                <span class="info-icon" onclick="toggleInfo('info-no-geo-effects')">i</span>
+              </div>
+              <div id="info-no-geo-effects" class="info-text" data-i18n="tooltip.no_geo.effects">
+                Without a geotextile layer, gravel and soil mix more strongly. This can increase the amount of contaminated soil to remove and the effort required to scrape out gravel at the end of the project. These parameters model that additional impact.
+              </div>
+              <div class="grid-3">
+                <div class="field">
+                  <label for="DeltaT_mixed_no_geo" data-i18n="input.DeltaT_mixed_no_geo.label">
+                    Extra mixed soil depth [cm]
+                    <span class="info-icon" onclick="toggleInfo('info-deltaT-no-geo')">i</span>
+                  </label>
+                  <input id="DeltaT_mixed_no_geo" type="number" step="1" value="10">
+                  <div id="info-deltaT-no-geo" class="info-text" data-i18n="tooltip.deltaT_no_geo">
+                    Additional soil thickness that becomes mixed with gravel when no geotextile is used.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="f_soil_replace_no_geo" data-i18n="input.f_soil_replace_no_geo.label">
+                    Soil replacement factor [%]
+                    <span class="info-icon" onclick="toggleInfo('info-freplace-no-geo')">i</span>
+                  </label>
+                  <input id="f_soil_replace_no_geo" type="number" step="1" value="50">
+                  <div id="info-freplace-no-geo" class="info-text" data-i18n="tooltip.freplace_no_geo">
+                    Share of mixed soil that cannot be reused and must be replaced with fresh topsoil.
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="k_removal_no_geo" data-i18n="input.k_removal_no_geo.label">
+                    Gravel removal effort [×]
+                    <span class="info-icon" onclick="toggleInfo('info-kremoval-no-geo')">i</span>
+                  </label>
+                  <input id="k_removal_no_geo" type="number" step="0.05" value="1.2">
+                  <div id="info-kremoval-no-geo" class="info-text" data-i18n="tooltip.kremoval_no_geo">
+                    Multiplier on gravel removal fuel when there is no geotextile.
+                  </div>
+                </div>
+              </div>
+              <div class="muted" style="margin-top:0.4rem;" data-i18n="no_geo.effective">
+                Effective extra mixed soil depth (current scenario):
+                <span id="DeltaT_eff_display">–</span> cm<br>
+                Effective soil replacement factor (current scenario):
+                <span id="f_replace_eff_display">–</span> %
+                <span class="info-icon" onclick="toggleInfo('info-no-geo-effective')">i</span>
+              </div>
+              <div id="info-no-geo-effective" class="info-text" data-i18n="tooltip.no_geo.effective">
+                These effective values adjust the base assumptions for extra mixed soil depth
+                and soil replacement according to the selected use case (light/medium/heavy)
+                and project duration. Longer and heavier use leads to deeper mixing and a higher
+                share of contaminated soil, while short, lightly used roads disturb less soil.
+              </div>
+            </div>
+          </div>
+
+          <div class="advanced-block">
+            <div class="section-title">
+              Maintenance
+              <span class="info-icon" onclick="toggleInfo('info-maint')">i</span>
+            </div>
+            <div id="info-maint" class="info-text" data-i18n="tooltip.maint">
+              Maintenance reflects the recurring work needed to keep a gravel road operational throughout the project.
+              Traffic and weather can cause rutting or surface degradation, leading to periodic grading and occasional gravel top-up.
+              Over longer project durations, these recurring activities can accumulate significant emissions.
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="grader_width" data-i18n="input.grader_width.label">
+                  Grader working width [m]
+                  <span class="info-icon" onclick="toggleInfo('info-grader-width')">i</span>
+                </label>
+                <input id="grader_width" type="number" step="0.1" value="2.5">
+                <div id="info-grader-width" class="info-text" data-i18n="tooltip.grader_width">
+                  Effective blade coverage per pass when grading the surface; used to convert pass fuel (l/km·pass) into l/m².
+                </div>
+              </div>
+              <div class="field">
+                <label for="Fmaint_cycle" data-i18n="input.Fmaint_cycle.label">
+                  Grader fuel per maintenance pass [l/km·pass]
+                  <span class="info-icon" onclick="toggleInfo('info-fmaint-cycle')">i</span>
+                </label>
+                <input id="Fmaint_cycle" type="number" step="1" value="24">
+                <div id="info-fmaint-cycle" class="info-text" data-i18n="tooltip.Fmaint_cycle">
+                  Diesel used by the grader to restore the surface per kilometre per single pass (grader working width set separately). Internally converted to l/m² using grader_width; total scales with Nmaint (cycles per month) and project duration.
+                </div>
+              </div>
+              <div class="field">
+                <label for="Fmaint_m2" data-i18n="input.Fmaint_m2.label">
+                  Grader fuel (area, derived) [l/m²]
+                  <span class="info-icon" onclick="toggleInfo('info-fmaint-m2')">i</span>
+                </label>
+                <input id="Fmaint_m2" type="number" step="0.0001" value="0.0096" readonly tabindex="-1" class="derived-field">
+                <div id="info-fmaint-m2" class="info-text" data-i18n="tooltip.Fmaint_m2">
+                  Derived: Fmaint_cycle ÷ (1000 · grader_width). Read-only conversion to l/m² used in area-based maintenance.
+                </div>
+              </div>
+              <div class="field">
+                <label for="Nmaint" data-i18n="input.Nmaint.label">
+                  Maintenance cycles per month
+                  <span class="info-icon" onclick="toggleInfo('info-nmaint')">i</span>
+                </label>
+                <input id="Nmaint" type="number" step="0.1" value="1">
+                <small data-i18n="hint.nmaint">Light ~0.25, Med 1, Heavy 2</small>
+                <div id="info-nmaint" class="info-text" data-i18n="tooltip.Nmaint">
+                  How often the road requires grading each month, depending on traffic and weather.
+                </div>
+              </div>
+              <div class="field">
+                <label for="pextra" data-i18n="input.pextra.label">
+                  Additional gravel per month [%]
+                  <span class="info-icon" onclick="toggleInfo('info-pextra')">i</span>
+                </label>
+                <input id="pextra" type="number" step="0.1" value="1">
+                <div id="info-pextra" class="info-text" data-i18n="tooltip.pextra">
+                  Percentage of initial gravel mass added monthly to repair ruts and surface degradation.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="advanced-block">
+            <div class="section-title">
+              Removal &amp; renaturalisation
+              <span class="info-icon" onclick="toggleInfo('info-removal')">i</span>
+            </div>
+            <div id="info-removal" class="info-text" data-i18n="tooltip.removal">
+              At project end, gravel roads are usually dismantled and the site restored.
+              Removal includes scraping up the gravel, hauling it away, and reshaping the surface.
+              Renaturalisation completes the process by returning soil and restoring the terrain to its original condition.
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="fremoved" data-i18n="input.fremoved.label">
+                  Gravel removed (%) 
+                  <span class="info-icon" onclick="toggleInfo('info-fremoved')">i</span>
+                </label>
+                <input id="fremoved" type="number" step="1" value="100">
+                <div id="info-fremoved" class="info-text" data-i18n="tooltip.fremoved">
+                  Fraction of total gravel (initial + maintenance) taken off-site during decommissioning.
+                </div>
+              </div>
+              <div class="field">
+                <label for="Frem_gravel_km" data-i18n="input.Frem_gravel_km.label">
+                  Fuel for gravel removal [l/km] (2.5 m strip)
+                  <span class="info-icon" onclick="toggleInfo('info-frem-gravel')">i</span>
+                </label>
+                <input id="Frem_gravel_km" type="number" step="1" value="260">
+                <div id="info-frem-gravel" class="info-text" data-i18n="tooltip.Frem_gravel_km">
+                  Total machinery fuel per kilometre to scrape, load and remove gravel for a 2.5 m wide strip. Internally converted to l/m².
+                </div>
+              </div>
+              <div class="field">
+                <label for="Frem_gravel_m2" data-i18n="input.Frem_gravel_m2.label">
+                  Fuel for gravel removal (area, derived) [l/m²]
+                  <span class="info-icon" onclick="toggleInfo('info-frem-gravel-m2')">i</span>
+                </label>
+                <input id="Frem_gravel_m2" type="number" step="0.001" value="0.104" readonly tabindex="-1" class="derived-field">
+                <div id="info-frem-gravel-m2" class="info-text" data-i18n="tooltip.Frem_gravel_m2">
+                  Area-based diesel use for gravel removal. Auto-derived from Frem_gravel_km using a fixed 2.5 m reference strip; read-only for transparency.
+                </div>
+              </div>
+              <div class="field">
+                <label for="Fsoil_spread_m3" data-i18n="input.Fsoil_spread_m3.label">
+                  Fuel for soil respreading [l/m³]
+                  <span class="info-icon" onclick="toggleInfo('info-fsoil-spread')">i</span>
+                </label>
+                <input id="Fsoil_spread_m3" type="number" step="0.01" value="0.5">
+                <div id="info-fsoil-spread" class="info-text" data-i18n="tooltip.Fsoil_spread_m3">
+                  Diesel consumed when soil is brought back and graded during renaturalisation.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: RESULTS -->
+    <div>
+      <section id="hero_eutrack" class="card hero-card">
+        <h2 data-i18n="hero.title">What this tool shows</h2>
+        <p data-i18n="hero.body">
+          Compare CO₂ emissions for temporary access roads and pads. Use your current gravel design as the baseline and see how EU-Track with Speedlock and other systems perform under the same project assumptions.
+        </p>
+        <p class="hero-note" data-i18n="hero.note">
+          Gravel is treated as the conventional reference solution. EU-Track with Speedlock is modelled as a reusable mat system with recycled HDPE and stainless connectors, with embodied emissions allocated over a 15-year lifetime and an assumed utilisation rate of 70 percent. This is a comparison model, not a formal EPD.
+        </p>
+      </section>
+      <section id="headline_comparison" class="card headline-card">
+        <h2 data-i18n="headline.title">Gravel vs EU-Track – headline view</h2>
+        <div class="headline-grid">
+          <div class="headline-block">
+            <h3>Gravel (baseline)</h3>
+            <p class="headline-value">
+              <span id="headline_gravel_total">–</span>
+              <span class="headline-unit">t CO₂</span>
+            </p>
+            <p class="headline-sub">
+              <span id="headline_gravel_per_m2">–</span> kg CO₂/m²
+            </p>
+          </div>
+          <div class="headline-block">
+            <h3>EU-Track</h3>
+            <p class="headline-value">
+              <span id="headline_eut_total">–</span>
+              <span class="headline-unit">t CO₂</span>
+            </p>
+            <p class="headline-sub">
+              <span id="headline_eut_per_m2">–</span> kg CO₂/m²
+            </p>
+          </div>
+          <div class="headline-block headline-delta">
+            <h3>Δ vs gravel</h3>
+            <p class="headline-value">
+              <span id="headline_delta_pct_cell">–</span>
+            </p>
+            <p class="headline-sub">
+              <span id="headline_delta_abs_cell">–</span>
+            </p>
+          </div>
+        </div>
+        <div class="headline-chart">
+          <div class="headline-chart-row">
+            <div class="headline-chart-label">
+              <span data-i18n="headline.bar_gravel">Gravel</span>
+              <span id="headline_chart_gravel_value" class="headline-chart-value">–</span>
+            </div>
+            <div class="headline-chart-bar-outer">
+              <div id="headline_chart_gravel_bar" class="headline-chart-bar-inner bar-gravel"></div>
+            </div>
+          </div>
+          <div class="headline-chart-row">
+            <div class="headline-chart-label">
+              <span data-i18n="headline.bar_eut">EU-Track</span>
+              <span id="headline_chart_eut_value" class="headline-chart-value">–</span>
+            </div>
+            <div class="headline-chart-bar-outer">
+              <div id="headline_chart_eut_bar" class="headline-chart-bar-inner bar-eutrack"></div>
+            </div>
+          </div>
+        </div>
+        <p class="headline-note" id="headline_note" data-i18n="headline.note">
+          Gravel is treated as the baseline. EU-Track with Speedlock is modelled as a reusable system with embodied emissions allocated over a 15-year lifetime in this pre-release v0.5 comparison model.
+        </p>
+      </section>
+      <div class="card">
+        <h2 data-i18n="section.co2results">CO₂ results (comparison)</h2>
+        <p class="comparison-intro" data-i18n="comparison.intro">
+          This view compares total project CO₂ for all active surface systems. Gravel is treated as the conventional baseline, and all other systems are evaluated under the same geometry and project duration. The table below shows absolute and relative differences versus the gravel baseline.
+        </p>
+        <p class="comparison-blurb-eutrack" data-i18n="comparison.eutrack.blurb">
+          Why EU-Track is highlighted: it replaces one-off gravel volumes and repeated truck deliveries with reusable HDPE mats and stainless Speedlock connectors. Embodied emissions for mats and connectors are allocated over a 15-year lifetime and a utilisation factor, while gravel emissions grow with every tonne produced, delivered, maintained and removed.
+        </p>
+        <p class="comparison-summary" data-i18n="comparison.summary">
+          The main question this view answers: how much higher or lower are EU-Track emissions compared to the gravel baseline for this scenario, and how do other systems compare?
+        </p>
+        <p class="comparison-legend" data-i18n="comparison.legend">
+          Δ vs gravel: negative values (or &lt; 100&nbsp;%) indicate lower CO₂ than the gravel baseline; positive values (or &gt; 100&nbsp;%) indicate higher CO₂ than gravel.
+        </p>
+        <div class="muted" id="data_quality_indicator" style="margin-bottom:0.4rem;" data-i18n="data.quality.not_evaluated">
+          Input customisation: not evaluated yet.
+        </div>
+        <div class="results-grid">
+          <div class="result-block">
+            <h3 data-i18n="results.construction">Construction (initial)</h3>
+            <div class="result-value" id="co2_init_t">0.00 t</div>
+            <div class="result-sub" id="co2_init_kg">0 kg CO₂</div>
+          </div>
+          <div class="result-block">
+            <h3 data-i18n="results.soil">Soil works</h3>
+            <div class="result-value" id="co2_soil_t">0.00 t</div>
+            <div class="result-sub" id="co2_soil_kg">0 kg CO₂</div>
+          </div>
+          <div class="result-block">
+            <h3 data-i18n="results.geotextile">Geotextile</h3>
+            <div class="result-value" id="co2_geo_t">0.00 t</div>
+            <div class="result-sub" id="co2_geo_kg">0 kg CO₂</div>
+          </div>
+          <div class="result-block">
+            <h3 data-i18n="results.maintenance">Maintenance</h3>
+            <div class="result-value" id="co2_maint_t">0.00 t</div>
+            <div class="result-sub" id="co2_maint_kg">0 kg CO₂</div>
+          </div>
+          <div class="result-block">
+            <h3 data-i18n="results.removal">Removal</h3>
+            <div class="result-value" id="co2_removal_t">0.00 t</div>
+            <div class="result-sub" id="co2_removal_kg">0 kg CO₂</div>
+          </div>
+          <div class="result-block">
+            <h3 data-i18n="results.renaturalisation">Renaturalisation</h3>
+            <div class="result-value" id="co2_renat_t">0.00 t</div>
+            <div class="result-sub" id="co2_renat_kg">0 kg CO₂</div>
+          </div>
+          <div class="result-block result-total" style="grid-column: span 2;">
+            <h3 data-i18n="results.total">Total CO₂ (full life-cycle)</h3>
+            <div class="result-value" id="co2_total_t">0.00 t</div>
+            <div class="result-sub" id="co2_total_kg">
+              0 kg CO₂ (construction + soil + geotextile + maintenance + removal + renaturalisation)
+            </div>
+          </div>
+        </div>
+
+      <h3 style="margin-top:1.25rem;font-size:0.95rem;" data-i18n="intermediates.title">Key intermediate quantities</h3>
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="table.quantity">Quantity</th>
+              <th data-i18n="table.value">Value</th>
+              <th data-i18n="table.unit">Unit</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span data-i18n="intermediate.Vgravel">Initial gravel volume</span>
+                <span class="info-icon" onclick="toggleInfo('info-Vgravel')">i</span>
+                <div id="info-Vgravel" class="info-text">
+                  Volume of compacted gravel required to build the road, calculated from length, width and gravel layer thickness.
+                </div>
+              </td>
+              <td id="Vgravel_val">–</td>
+              <td>m³</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="intermediate.Mgravel_in">Initial gravel mass</span>
+                <span class="info-icon" onclick="toggleInfo('info-Mgravel-in')">i</span>
+                <div id="info-Mgravel-in" class="info-text">
+                  Total mass of gravel delivered to the site based on gravel density. Determines transport emissions and production footprint.
+                </div>
+              </td>
+              <td id="Mgravel_in_val">–</td>
+              <td>t</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="intermediate.Mgravel_extra">Maintenance gravel added</span>
+                <span class="info-icon" onclick="toggleInfo('info-Mgravel-extra')">i</span>
+                <div id="info-Mgravel-extra" class="info-text">
+                  Additional gravel added over the project lifetime to repair ruts and surface wear. Depends on maintenance frequency and traffic intensity.
+                </div>
+              </td>
+              <td id="Mgravel_extra_val">–</td>
+              <td>t</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="intermediate.Mgravel_out">Gravel removed at end-of-life</span>
+                <span class="info-icon" onclick="toggleInfo('info-Mgravel-out')">i</span>
+                <div id="info-Mgravel-out" class="info-text">
+                  Mass of gravel that is scraped up and transported off-site when the road is decommissioned. Depends on removal percentage and maintenance additions.
+                </div>
+              </td>
+              <td id="Mgravel_out_val">–</td>
+              <td>t</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="intermediate.Vsoil_out">Soil removed (stripping)</span>
+                <span class="info-icon" onclick="toggleInfo('info-Vsoil-out')">i</span>
+                <div id="info-Vsoil-out" class="info-text">
+                  Total volume of topsoil excavated before road construction. Based on stripping depth and road footprint.
+                </div>
+              </td>
+              <td id="Vsoil_out_val">–</td>
+              <td>m³</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="intermediate.Vsoil_in">Soil restored (renaturalisation)</span>
+                <span class="info-icon" onclick="toggleInfo('info-Vsoil-in')">i</span>
+                <div id="info-Vsoil-in" class="info-text">
+                  Amount of soil returned and graded back onto the site during renaturalisation. Corresponds to the portion of the road being restored.
+                </div>
+              </td>
+              <td id="Vsoil_in_val">–</td>
+              <td>m³</td>
+            </tr>
+            <tr>
+              <td data-i18n="intermediate.diesel.machinery">Machinery diesel</td>
+              <td id="ki_diesel_machinery_l">–</td>
+              <td>l</td>
+            </tr>
+            <tr>
+              <td data-i18n="intermediate.diesel.trucks">Truck diesel</td>
+              <td id="ki_diesel_trucks_l">–</td>
+              <td>l</td>
+            </tr>
+            <tr>
+              <td data-i18n="intermediate.diesel.total">Total diesel (machinery + trucks)</td>
+              <td id="ki_diesel_total_l">–</td>
+              <td>l</td>
+            </tr>
+          <tr>
+            <td data-i18n="intermediate.diesel.per_m2">Total diesel per m²</td>
+            <td id="ki_diesel_per_m2_l">–</td>
+            <td>l/m²</td>
+         </tr>
+        </tbody>
+      </table>
+
+      <h3 style="margin-top:1.25rem;font-size:0.95rem;" data-i18n="eutrack.details.title">EU-Track details (current surface)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="eutrack.details.col.quantity">Quantity</th>
+              <th data-i18n="eutrack.details.col.value">Value</th>
+              <th data-i18n="eutrack.details.col.unit">Unit</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.mats_type1">Number of mats Type 1 (4×2 m)</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-mats-type1')">i</span>
+                <div id="info-EUT-mats-type1" class="info-text">
+                  Count of 4×2 m EU-Track mats required to cover the current surface, based on the tiling logic in the EU-Track engine.
+                </div>
+              </td>
+              <td id="EUT_mats_type1_val">–</td>
+              <td>pcs</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.mats_type2">Number of mats Type 2 (4×1 m)</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-mats-type2')">i</span>
+                <div id="info-EUT-mats-type2" class="info-text">
+                  Count of 4×1 m EU-Track mats (derived by cutting 4×2 m mats) used to match the required width.
+                </div>
+              </td>
+              <td id="EUT_mats_type2_val">–</td>
+              <td>pcs</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.hdpe_mass">Total HDPE mass (mats)</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-hdpe-mass')">i</span>
+                <div id="info-EUT-hdpe-mass" class="info-text" data-i18n="tooltip.eut.hdpe_mass">
+                  Mass of the HDPE mat bodies for this surface (all EU-Track mats combined). Used to derive embodied CO₂ from recycled HDPE with a default factor of 0.24&nbsp;kg&nbsp;CO₂ per kg.
+                </div>
+              </td>
+              <td id="EUT_hdpe_mass_val">–</td>
+              <td>t</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.steel_mass">Total stainless steel mass (connectors)</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-steel-mass')">i</span>
+                <div id="info-EUT-steel-mass" class="info-text" data-i18n="tooltip.eut.steel_mass">
+                  Mass of stainless steel hardware (Speedlock connectors, connection plates and screws) for all EU-Track mats on this surface. In v1 the mass per mat is based on the current BOM and is the same for 4×2&nbsp;m and 4×1&nbsp;m mats. This value is used to derive embodied CO₂ from stainless production and long-distance freight.
+                </div>
+              </td>
+              <td id="EUT_steel_mass_val">–</td>
+              <td>t</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.hdpe_co2">Embodied CO₂ – HDPE (allocated to this project)</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-hdpe-co2')">i</span>
+                <div id="info-EUT-hdpe-co2" class="info-text" data-i18n="tooltip.eut.hdpe_co2">
+                  Portion of the HDPE cradle-to-gate emissions assigned to this project. The engine first computes full-life HDPE CO₂ using a default factor of 0.24&nbsp;kg&nbsp;CO₂/kg for recycled HDPE, then applies the allocation factor <code>f_alloc = min(1, T_proj / (L × 12 × u))</code> with <code>L = 15</code> years and a utilisation factor <code>u</code> (default 70&nbsp;%).
+                </div>
+              </td>
+              <td id="EUT_hdpe_co2_val">–</td>
+              <td>t CO₂</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.steel_co2">Embodied CO₂ – stainless (allocated to this project)</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-steel-co2')">i</span>
+                <div id="info-EUT-steel-co2" class="info-text" data-i18n="tooltip.eut.steel_co2">
+                  Portion of stainless steel production and long-distance transport emissions allocated to this project. Production uses a default factor of 8.8&nbsp;kg&nbsp;CO₂/kg. Stainless logistics are modelled with a rail leg from China to Europe and a short truck leg Duisburg → Haren using mode-specific factors. As with HDPE, the total is allocated using the same lifetime factor <code>f_alloc</code> based on a 15-year lifetime and the utilisation setting.
+                </div>
+              </td>
+              <td id="EUT_steel_co2_val">–</td>
+              <td>t CO₂</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.metal_tkm">Long-distance freight for stainless connectors</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-metal-tkm')">i</span>
+                <div id="info-EUT-metal-tkm" class="info-text" data-i18n="tooltip.eut.metal_tkm">
+                  Tonne-kilometres for stainless connectors on the long-distance supply chain (China → Europe rail leg plus Duisburg → Haren road leg, with sea legs parameterised but zero by default). These t·km are combined with mode-specific emission factors to compute stainless logistics CO₂.
+                </div>
+              </td>
+              <td id="EUT_metal_tkm_val">–</td>
+              <td>t·km</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.mats_tkm">Site transport for mats</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-mats-tkm')">i</span>
+                <div id="info-EUT-mats-tkm" class="info-text" data-i18n="tooltip.eut.mats_tkm">
+                  Tonne-kilometres for transporting EU-Track mats between the local depot and the project site (one-way distance and mass-based). This uses the same generic truck emission factor per t·km as other site transport in the model.
+                </div>
+              </td>
+              <td id="EUT_mats_tkm_val">–</td>
+              <td>t·km</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.diesel_machinery">Machinery diesel for EU-Track (install + removal)</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-diesel-machinery')">i</span>
+                <div id="info-EUT-diesel-machinery" class="info-text">
+                  Diesel used by lifting/handling equipment to install and remove the EU-Track mats for this surface.
+                </div>
+              </td>
+              <td id="EUT_diesel_machinery_val">–</td>
+              <td>l</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.diesel_trucks">Truck diesel for EU-Track (site transport)</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-diesel-trucks')">i</span>
+                <div id="info-EUT-diesel-trucks" class="info-text" data-i18n="tooltip.eut.diesel_trucks">
+                  Diesel-equivalent for EU-Track-related truck and freight movements (mats site transport and long-distance stainless logistics). It is derived by converting the associated CO₂ back into an equivalent diesel volume using the same diesel emission factor as for the machinery fuel model.
+                </div>
+              </td>
+              <td id="EUT_diesel_trucks_val">–</td>
+              <td>l</td>
+            </tr>
+            <tr>
+              <td>
+                <span data-i18n="eutrack.details.diesel_total">Total diesel for EU-Track (install + removal + site transport)</span>
+                <span class="info-icon" onclick="toggleInfo('info-EUT-diesel-total')">i</span>
+                <div id="info-EUT-diesel-total" class="info-text">
+                  Sum of machinery diesel and diesel-equivalent for EU-Track-related transport for this surface.
+                </div>
+              </td>
+              <td id="EUT_diesel_total_val">–</td>
+              <td>l</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="toggle-advanced" id="toggle-methodology" onclick="toggleMethodology()" style="margin-top:1rem;">
+          <span data-i18n="methodology.toggle">Calculation methodology (details)</span>
+        </div>
+        <div id="methodology" style="display:none; margin-top:0.5rem; font-size:0.8rem; color:#444; line-height:1.4;">
+          <p data-i18n="methodology.intro">
+            This tool estimates CO₂ emissions for temporary surfaces by combining geometry, material volumes, transport distances and machinery fuel. Gravel is treated as the conventional baseline; EU-Track with Speedlock is modelled as a reusable alternative.
+          </p>
+
+          <h3 data-i18n="methodology.gravel.title">Gravel baseline – main phases</h3>
+          <ol>
+            <li data-i18n="methodology.gravel.step1">
+              Geometry and thickness: from length, width and assumed gravel thickness, the model computes the surface area and the volume of gravel required.
+            </li>
+            <li data-i18n="methodology.gravel.step2">
+              Material production: gravel production emissions are estimated per tonne. Shares of virgin, reused and recycled aggregate and their individual emission factors are taken into account.
+            </li>
+            <li data-i18n="methodology.gravel.step3">
+              Transport to site: road transport emissions are calculated from tonne-kilometres using distances for each aggregate stream and generic truck emission factors.
+            </li>
+            <li data-i18n="methodology.gravel.step4">
+              Construction and maintenance: machinery fuel for construction, compaction and any scheduled maintenance top-ups is converted into CO₂ using a diesel emission factor.
+            </li>
+            <li data-i18n="methodology.gravel.step5">
+              Removal and re-naturalisation: at the end of the project, removal of gravel and re-naturalisation work generate additional machinery and transport emissions.
+            </li>
+          </ol>
+
+          <h3 data-i18n="methodology.eutrack.title">EU-Track with Speedlock – comparison logic</h3>
+          <ol>
+            <li data-i18n="methodology.eutrack.step1">
+              Mat tiling and mass: the surface is covered with a combination of 4×2 m and 4×1 m EU-Track mats. From their nominal mass, the total HDPE and stainless steel mass is derived.
+            </li>
+            <li data-i18n="methodology.eutrack.step2">
+              Embodied emissions: emissions from producing HDPE mats and stainless connectors are calculated per kilogram and represent a one-off investment in the reusable system.
+            </li>
+            <li data-i18n="methodology.eutrack.step3">
+              Lifetime allocation: embodied emissions are distributed over a technical lifetime (e.g. 15 years) and an assumed utilisation rate. Only a fraction is allocated to the current project, depending on its duration.
+            </li>
+            <li data-i18n="methodology.eutrack.step4">
+              Site transport and handling: transport of mats to and from the site, and diesel for on-site installation and removal machinery, are included per project.
+            </li>
+            <li data-i18n="methodology.eutrack.step5">
+              Comparison against gravel: for the same geometry and project duration, total EU-Track emissions are compared to the gravel baseline, both as absolute tonnes and as kg CO₂ per m².
+            </li>
+          </ol>
+
+          <p data-i18n="methodology.note">
+            All emission factors in this demo are representative values for central Europe, not supplier-specific guarantees. For detailed studies, these defaults can be replaced with project-specific data.
+          </p>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- SOURCES & REFERENCES SECTION                              -->
+        <!-- ========================================================= -->
+
+        <div class="toggle-advanced" id="toggle-biblio" onclick="toggleBiblio()" style="margin-top:1rem;">
+          Sources & References (scientific papers, LCAs & official data)
+        </div>
+
+        <div id="biblio" style="display:none; margin-top:0.5rem; font-size:0.8rem; color:#444; line-height:1.45;">
+          <p>
+            Default emission factors in this demo are chosen to sit in the mid-range of reputable European / international LCAs
+            and EPDs for aggregates, transport fuels, freight, recycled HDPE and stainless steel. Key underlying sources include:
+          </p>
+
+          <p><strong>Aggregates (gravel, recycled aggregates)</strong></p>
+          <ul style="margin-top:0.3rem;">
+            <li>
+              CLEAR – Association of the Swiss Aggregate and Concrete Industry (2018),
+              “Average EPD for Aggregates”, Environmental Product Declaration according to EN 15804.
+              Typical cradle-to-gate GWP values for natural aggregates are in the 2–4&nbsp;kg CO₂e/t range,
+              compatible with the default virgin aggregate factor used here.
+              <br>
+              <a href="https://www.sugb.ch/wp-content/uploads/2020/05/CLEAR_2019-05-27_EPD-Dokument-english_eco00001218.pdf"
+                 target="_blank" rel="noopener">
+                PDF – CLEAR Average EPD for Aggregates
+              </a>
+            </li>
+            <li>
+              CEMEX Polska (2024), “Natural crushed and gravel aggregates and recycled crushed aggregates offered by CEMEX Polska”,
+              ITB-EPD 674/2024. Shows natural vs. recycled aggregate GWP values in a similar order of magnitude and reduction,
+              supporting the split between virgin / reused / recycled factors in this model.
+              <br>
+              <a href="https://www.itb.pl/wp-content/uploads/2024/10/ITB-EPD_674_CEMEX-Polska-Sp.-z-o.o.-Natural-crushed-and-gravel-aggregates-and-recycled-crushed-aggregates-offered-by-Cemex-Polska.pdf"
+                 target="_blank" rel="noopener">
+                PDF – CEMEX natural &amp; recycled aggregates EPD
+              </a>
+            </li>
+            <li>
+              Kiwa (2025), “ReTHiNK-75818 Natural aggregates”, Environmental Product Declaration.
+              Confirms similar GWP ranges for 1&nbsp;t of natural aggregates to those assumed as default values here.
+              <br>
+              <a href="https://www.kiwa.com/490293/globalassets/germany/veroffentlichte-epds/2025/02-februar/epd-kiwa-ee-175818-en.pdf"
+                 target="_blank" rel="noopener">
+                PDF – Kiwa EPD for natural aggregates
+              </a>
+            </li>
+          </ul>
+
+          <p><strong>Diesel combustion (construction machinery &amp; trucks)</strong></p>
+          <ul style="margin-top:0.3rem;">
+            <li>
+              Ministry for the Environment (New&nbsp;Zealand) (2024),
+              “Measuring emissions: A guide for organisations – detailed guide”.
+              Provides a mineral diesel emission factor of 2.68&nbsp;kg&nbsp;CO₂e per litre, in line with the default value
+              used in this tool for construction machinery and truck diesel.
+              <br>
+              <a href="https://environment.govt.nz/assets/publications/Measuring-Emissions-2024/Measuring-emissions_Detailed-guide_2024_ME1829.pdf"
+                 target="_blank" rel="noopener">
+                PDF – Measuring emissions (diesel emission factors)
+              </a>
+            </li>
+          </ul>
+
+          <p><strong>Road freight transport (truck t·km)</strong></p>
+          <ul style="margin-top:0.3rem;">
+            <li>
+              European Environment Agency (EEA) (2013),
+              “Specific CO₂ emissions per tonne-km and per mode of transport in Europe, 1995–2011”.
+              Shows typical European heavy-duty road freight emissions on the order of 60–120&nbsp;g&nbsp;CO₂/t·km.
+              The model’s default 0.10&nbsp;kg&nbsp;CO₂/t·km is chosen as a conservative, rounded value within this range.
+              <br>
+              <a href="https://www.eea.europa.eu/data-and-maps/figures/specific-co2-emissions-per-tonne-2"
+                 target="_blank" rel="noopener">
+                EEA – Specific CO₂ emissions per tonne-km
+              </a>
+            </li>
+            <li>
+              ECTA &amp; Cefic (2011),
+              “Guidelines for Measuring and Managing CO₂ Emissions from Freight Transport Operations”.
+              Provides standardised methods and reference values for calculating CO₂ from freight transport, used
+              conceptually for the truck t·km modelling.
+              <br>
+              <a href="https://www.ecta.com/wp-content/uploads/2021/03/ECTA-CEFIC-GUIDELINE-FOR-MEASURING-AND-MANAGING-CO2-ISSUE-1.pdf"
+                 target="_blank" rel="noopener">
+                PDF – ECTA &amp; Cefic CO₂ guideline for freight transport
+              </a>
+            </li>
+          </ul>
+
+          <p><strong>Recycled HDPE (EU-Track mats)</strong></p>
+          <ul style="margin-top:0.3rem;">
+            <li>
+              ALPLA (2022), “Life-cycle assessment for ALPLA’s recycled HDPE demonstrates reduced carbon footprint”.
+              Reports a carbon footprint of about 0.24&nbsp;kg CO₂e per kg of recycled HDPE from the Montcada plant,
+              which is used as the reference value for the recycled HDPE emission factor in this demo.
+              <br>
+              <a href="https://packagingeurope.com/news/life-cycle-assessment-for-alplas-recycled-hdpe-demonstrates-reduced-carbon-footprint/8182.article"
+                 target="_blank" rel="noopener">
+                Article – ALPLA rHDPE LCA (0.24&nbsp;kg CO₂e/kg)
+              </a>
+            </li>
+            <li>
+              Association of Plastic Recyclers (APR) (2020),
+              “2020 Virgin vs. Recycled Plastic Life Cycle Assessment”.
+              Confirms that recycled HDPE has substantially lower cradle-to-gate GWP than virgin HDPE
+              and lies in a similar range to the factor used here.
+              <br>
+              <a href="https://plasticsrecycling.org/wp-content/uploads/2024/08/APR-Recycled-vs-Virgin-LCA-May2020.pdf"
+                 target="_blank" rel="noopener">
+                PDF – APR Virgin vs. Recycled Plastic LCA
+              </a>
+            </li>
+          </ul>
+
+          <p><strong>Stainless steel (EU-Track connectors and plates)</strong></p>
+          <ul style="margin-top:0.3rem;">
+            <li>
+              Outokumpu (2024), “Environmental Product Declaration – Cold rolled duplex stainless steel” and related EPDs.
+              These EPDs report cradle-to-gate climate impacts for 1&nbsp;t of stainless steel in the
+              4–6&nbsp;t&nbsp;CO₂e/t range, depending on grade and product, which is used as the basis for the
+              stainless steel emission factor in this model (rounded to a conservative 8.8&nbsp;kg&nbsp;CO₂e/kg
+              for small, highly alloyed cast components).
+              <br>
+              <a href="https://otke-cdn.outokumpu.com/-/media/files/sustainability/epd-cold-rolled-duplex.pdf"
+                 target="_blank" rel="noopener">
+                PDF – Outokumpu cold rolled duplex stainless steel EPD
+              </a>
+            </li>
+            <li>
+              Aperam (2023), “Cold Rolled Duplex Stainless Steels – Environmental Product Declaration”.
+              Independent EPD with similar stainless steel GWP levels, used as a cross-check.
+              <br>
+              <a href="https://www.aperam.com/sites/default/files/documents/Aperam_EPD_CR_Duplex.pdf"
+                 target="_blank" rel="noopener">
+                PDF – Aperam duplex stainless steels EPD
+              </a>
+            </li>
+          </ul>
+
+          <p style="margin-top:0.8rem;">
+            The exact numeric default values used in this demo are documented in the “Expert Methodology &amp; Assumptions”
+            section and may be adjusted as newer or more project-specific data becomes available. The sources above are
+            only those that directly underpin emission factors used in the current model; generic background reading has been
+            omitted on purpose.
+          </p>
+        </div>
+
+        <div id="expert_methodology" style="display:none; margin-top:1rem; font-size:0.78rem; color:#333; line-height:1.5; border-top:1px solid #e5e7eb; padding-top:0.75rem;" class="expert-section">
+
+          <!-- ======================= -->
+          <!-- ENGLISH VERSION (FULL) -->
+          <!-- ======================= -->
+
+          <h2>Expert Methodology &amp; Assumptions</h2>
+          <p><strong>Methodology version:</strong> CO2_calculator_v0.5 (gravel-engine-v0.5 + eutrack-engine-v0.5) — Last update: 2025-12-11</p>
+
+          <p>
+            This appendix explains how the temporary surface CO₂ model works. Gravel is treated as the conventional reference
+            (baseline), and EU-Track with Speedlock is modelled as a reusable alternative with HDPE mats and stainless connectors.
+            All systems share the same geometry, phase structure and key assumptions so that results are comparable.
+          </p>
+
+          <h3>1. Goal &amp; Scope of the Model</h3>
+          <p>
+            The calculator estimates greenhouse gas emissions (CO₂) for a single rectangular temporary surface, with a gravel road
+            or pad used as the baseline design:
+          </p>
+          <ul>
+            <li>Length L [m]</li>
+            <li>Width W [m]</li>
+            <li>Gravel thickness T [cm]</li>
+            <li>Duration of use D [months]</li>
+          </ul>
+          <p>
+            All alternative systems (such as EU-Track with Speedlock) use the same geometry and project duration and are mapped onto
+            the same construction, use and removal phases so that results are directly comparable to the gravel baseline.
+          </p>
+          <p>
+            The model considers six phases:
+          </p>
+          <ol>
+            <li>Initial construction – gravel (or alternative system) production, transport, machinery</li>
+            <li>Soil works (base) – topsoil stripping and removal</li>
+            <li>Geotextile (optional) – material and transport</li>
+            <li>Maintenance – grading cycles and gravel top-up (gravel baseline only)</li>
+            <li>Removal – scraping and transporting gravel away, extra soil where relevant</li>
+            <li>Renaturalisation – returning and respreading soil</li>
+          </ol>
+          <p>
+            It is an activity-based model: it first computes physical quantities (volumes, masses, truck tonne-kilometres,
+            machine fuel) and then multiplies them by emission factors:
+          </p>
+          <ul>
+            <li>Diesel: EF_diesel [kg CO₂ / l]</li>
+            <li>Truck transport: EF_trans [kg CO₂ / t·km]</li>
+            <li>Aggregate production: EF_gravel_prod [kg CO₂ / t] (for virgin / reused / recycled streams)</li>
+            <li>Geotextile production: EF_geo_prod [kg CO₂ / kg]</li>
+          </ul>
+          <p>
+            These factors are configurable in the advanced settings. The default values are chosen as mid-range European values
+            based on LCAs and official guidance.
+          </p>
+
+          <h3>2. Geometry, Surface Type &amp; Shape Factor</h3>
+
+          <h4>2.1 Rectangular footprint</h4>
+          <p>
+            The model assumes a single rectangle:
+          </p>
+          <pre><code>Area A        = L · W              [m²]
+Gravel T_m    = T / 100           [m]
+Soil T_soil_m = T_soil / 100      [m]</code></pre>
+          <p>
+            All volumes (gravel, stripped soil, mixed soil) are proportional to A.
+          </p>
+
+          <h4>2.2 Surface type: Road vs Pad</h4>
+          <p>
+            The calculator internally classifies the surface as:
+          </p>
+          <ul>
+            <li><strong>Road</strong> – long, slender geometries</li>
+            <li><strong>Pad</strong> – near-square areas (storage yards, platforms, laydown areas)</li>
+          </ul>
+          <p>
+            Aspect ratio:
+          </p>
+          <pre><code>r = max(L, W) / min(L, W)</code></pre>
+          <p>
+            In “automatic” behaviour (no manual override), the class is:
+          </p>
+          <pre><code>if r ≥ 5  ⇒ Road-like
+if r &lt; 5  ⇒ Pad-like</code></pre>
+          <p>
+            The user can manually set “Road” or “Pad”; this forces the classification even if the aspect ratio would suggest otherwise.
+          </p>
+
+          <h4>2.3 Shape factor for machinery</h4>
+          <p>
+            Short, square pads cause more non-productive machine time (turning, reversing, short passes) than long, straight roads.
+            We capture this with a shape factor f_shape applied to all area-based machinery fuel (construction, maintenance, removal),
+            but not to material production or truck transport.
+          </p>
+          <pre><code>if SurfaceType = Road:
+    f_shape = 1.00   (no extra fuel)
+
+if SurfaceType = Pad:
+    f_shape = 1.25   (up to +25% fuel vs. long roads)</code></pre>
+          <p>
+            This is a deliberately simple representation of turning/inefficiency penalties: pads may need 20–30% more machine hours per m²
+            compared to very long, straight roads.
+          </p>
+
+          <h3>3. Emission Factors &amp; Default Values</h3>
+
+          <h4>3.1 Diesel (EF_diesel)</h4>
+          <p><strong>Default:</strong> EF_diesel ≈ 2.68 kg CO₂ / l</p>
+          <p>
+            This is a common value in national GHG guidance for standard (mineral) diesel. Official guides such as “Measuring emissions”
+            (New Zealand) and several EU country inventories use ~2.65–2.70 kg CO₂-eq/l for diesel, including combustion
+            and upstream components.
+          </p>
+
+          <h4>3.2 Truck transport (EF_trans)</h4>
+          <p><strong>Default:</strong> EF_trans ≈ 0.10 kg CO₂ / t·km</p>
+          <p>
+            European guidance values for loaded heavy-duty trucks are typically in the 50–70 g CO₂ per tonne-kilometre range for
+            efficient operations. The calculator uses 0.10 kg CO₂/t·km as a conservative default that accounts for imperfect load
+            factors, backhauls and older vehicles.
+          </p>
+
+          <h4>3.3 Gravel / aggregate production (EF_gravel_prod)</h4>
+          <p><strong>Default (virgin):</strong> EF_gravel_prod ≈ 3 kg CO₂ / t</p>
+          <p>
+            Published LCAs for quarried aggregates often fall between ~2 and 4.5 kg CO₂-eq/t, depending on rock type, blasting,
+            electricity mix and on-site transport. A mid-range assumption of ~3 kg CO₂/t is used here for virgin aggregates; reused
+            and recycled streams have lower default factors consistent with the sources listed in the “References” section.
+          </p>
+
+          <h4>3.4 Geotextile production (EF_geo_prod)</h4>
+          <p><strong>Default:</strong> EF_geo_prod ≈ 4 kg CO₂ / kg</p>
+          <p>
+            Polypropylene (PP) resin itself is usually ~1.6–1.8 kg CO₂-eq/kg at polymer gate. Finished non-woven geotextiles
+            include additional fibre processing, bonding and sometimes additives. Values around 3–5 kg CO₂-eq/kg for “cradle-to-gate”
+            are a reasonable range; 4 kg CO₂/kg is therefore a cautious default. All of these defaults can and should be overridden
+            by project-specific data (e.g. EPDs from the actual supplier, fleet-specific fuel use).
+          </p>
+
+          <h3>4. Gravel: Volumes, Masses &amp; Construction Fuel</h3>
+
+          <h4>4.1 Initial gravel volume &amp; mass</h4>
+          <pre><code>V_gravel    = A · T_m                   [m³]
+M_gravel_in = V_gravel · ρ_gravel       [t]</code></pre>
+          <p>with ρ_gravel [t/m³] (default ≈ 1.8 t/m³).</p>
+
+          <h4>4.2 Gravel transport-in</h4>
+          <pre><code>TKM_gravel_in   = M_gravel_in · d_gravel_in    [t·km]
+CO₂_gravel_prod = M_gravel_in · EF_gravel_prod [kg]
+CO₂_gravel_in   = TKM_gravel_in · EF_trans     [kg]</code></pre>
+
+          <h4>4.3 Construction machinery fuel (area-based)</h4>
+          <p>User enters:</p>
+          <pre><code>F_build_km = construction fuel [l / km]
+             (per 2.5 m wide working strip)</code></pre>
+          <p>We interpret this as:</p>
+          <pre><code>W_ref_build = 2.5 m  (typical dozer/roller width)
+F_build_m2  = F_build_km / (1000 · W_ref_build)
+            = F_build_km / 2500        [l / m²]</code></pre>
+          <p>Total construction machinery fuel:</p>
+          <pre><code>Fuel_build      = A · F_build_m2 · f_shape      [l]
+CO₂_build_mach  = Fuel_build · EF_diesel        [kg]</code></pre>
+          <p>Total construction phase emissions:</p>
+          <pre><code>CO₂_init = CO₂_gravel_prod
+         + CO₂_gravel_in
+         + CO₂_build_mach</code></pre>
+
+          <h3>5. Soil Works (Base Case)</h3>
+
+          <h4>5.1 Soil stripping</h4>
+          <pre><code>V_soil_out   = A · T_soil_m             [m³]
+M_soil_out   = V_soil_out · ρ_soil      [t]
+TKM_soil_out = M_soil_out · d_soil_out  [t·km]</code></pre>
+          <p>CO₂ from stripping and removing soil:</p>
+          <pre><code>CO₂_soil_strip     = V_soil_out · F_soil_strip_m3 · EF_diesel
+CO₂_soil_trans_out = TKM_soil_out · EF_trans
+
+CO₂_soil_base = CO₂_soil_strip + CO₂_soil_trans_out</code></pre>
+
+          <h3>6. Geotextile with Side-Wrap</h3>
+
+          <h4>6.1 Why side-wrap?</h4>
+          <p>
+            In practice, geotextiles for temporary gravel surfaces are often wrapped slightly up along the side faces:
+          </p>
+          <ul>
+            <li>to contain gravel and prevent loss into the soil shoulder,</li>
+            <li>to reduce edge erosion and mixing,</li>
+            <li>to stabilise the edge of the structure.</li>
+          </ul>
+          <p>
+            The calculator lets the user specify a wrap height (SideWrap_cm) and then calculates how much extra geotextile area this
+            represents.
+          </p>
+
+          <h4>6.2 Base area and side-wrap geometry</h4>
+          <pre><code>A_geo_base = A                     [m²]
+h_wrap     = SideWrap_cm / 100     [m]</code></pre>
+          <p>Side-wrap area depends on surface type:</p>
+          <p><strong>Road-like: only long edges wrapped</strong></p>
+          <pre><code>A_geo_sides = 2 · L · h_wrap</code></pre>
+          <p><strong>Pad-like: all four edges wrapped</strong></p>
+          <pre><code>A_geo_sides = 2 · (L + W) · h_wrap</code></pre>
+          <p>Total geotextile area before overlap:</p>
+          <pre><code>A_geo_raw = A_geo_base + A_geo_sides</code></pre>
+          <p>With overlap and optional on/off:</p>
+          <pre><code>A_geo = A_geo_raw · (1 + f_overlap / 100) · UsageGeo</code></pre>
+
+          <h4>6.3 Geotextile mass, production &amp; transport</h4>
+          <pre><code>M_geo         = A_geo · m_geo_areal        [kg]
+CO₂_geo_prod  = M_geo · EF_geo_prod         [kg]
+CO₂_geo_trans = (M_geo / 1000) · d_geo · EF_trans
+
+CO₂_geo = CO₂_geo_prod + CO₂_geo_trans</code></pre>
+          <p>
+            Modelling choice: wrapping all four edges for pads reflects real-world practice on square areas (storage pads, platforms),
+            while roads usually only require wrapping along the long edges where traffic and erosion risks are highest.
+          </p>
+
+          <h3>7. No Geotextile: Mixing &amp; Extra Soil</h3>
+          <p>
+            Without a separation layer, gravel is worked into the subsoil over time, especially with heavy traffic and wet conditions.
+            This creates a mixed zone that may need to be excavated and replaced at the end of life.
+          </p>
+          <p>The model uses three parameters (no-geo case only):</p>
+          <ul>
+            <li>DeltaT_mixed_no_geo [cm] – baseline extra mixed depth</li>
+            <li>f_soil_replace_no_geo [%] – share of that mixed soil that must be replaced</li>
+            <li>k_removal_no_geo [-] – factor on removal fuel when no geotextile is present</li>
+          </ul>
+          <p>They are scaled by project duration and use-case:</p>
+          <pre><code>f_duration = min(1, D / D_ref)
+
+DeltaT_eff_cm = DeltaT_mixed_no_geo · f_usecase_depth · f_duration
+f_replace_eff = f_soil_replace_no_geo · f_usecase_replace · f_duration</code></pre>
+          <p>Effective extra mixed soil volume (on the portion actually removed):</p>
+          <pre><code>V_soil_mixed   = A · (DeltaT_eff_cm / 100) · f_removed_frac
+V_soil_replace = V_soil_mixed · (f_replace_eff / 100)</code></pre>
+          <p>
+            This extra soil flows through the same machinery and transport logic as the base soil: extra stripping, hauling out/in and
+            respreading, but is allocated to the removal and renaturalisation phases.
+          </p>
+
+          <h3>8. Maintenance (Grading &amp; Gravel Top-Up)</h3>
+
+          <h4>8.1 Grader fuel</h4>
+          <p>The user inputs the grader fuel per pass and the effective blade width.</p>
+          <pre><code>F_maint_cycle = grader fuel per pass [l / km · pass]
+grader_width  = effective working width [m]</code></pre>
+          <p>Conversion to l/m²:</p>
+          <pre><code>F_maint_m2 = F_maint_cycle / (1000 · grader_width)   [l / m²]</code></pre>
+          <p>Total grader fuel:</p>
+          <pre><code>Fuel_maint      = A · F_maint_m2 · N_maint · D · f_shape
+CO₂_maint_fuel  = Fuel_maint · EF_diesel</code></pre>
+
+          <h4>8.2 Gravel top-up</h4>
+          <p>
+            To represent loss and rutting, the model adds a fraction of the original gravel mass per month:
+          </p>
+          <pre><code>M_gravel_extra = M_gravel_in · (p_extra / 100) · D</code></pre>
+          <p>Extra gravel production and transport:</p>
+          <pre><code>CO₂_extra_prod  = M_gravel_extra · EF_gravel_prod
+CO₂_extra_trans = M_gravel_extra · d_gravel_in · EF_trans
+
+CO₂_maint = CO₂_maint_fuel + CO₂_extra_prod + CO₂_extra_trans</code></pre>
+
+          <h3>9. Removal</h3>
+
+          <h4>9.1 Area-based removal fuel</h4>
+          <pre><code>F_rem_km  = removal fuel [l / km]
+            (per 2.5 m strip)
+
+W_ref_rem = 2.5 m
+F_rem_m2  = F_rem_km / (1000 · W_ref_rem)
+          = F_rem_km / 2500      [l / m²]</code></pre>
+          <p>Only a fraction of the surface may be fully decommissioned:</p>
+          <pre><code>f_removed_frac = f_removed / 100</code></pre>
+          <p>Baseline removal fuel:</p>
+          <pre><code>Fuel_rem_base = A · F_rem_m2 · f_removed_frac</code></pre>
+          <p>Fuel factor if no geotextile is present:</p>
+          <pre><code>Fuel_rem = Fuel_rem_base · k_removal_no_geo · f_shape   (no geotextile)
+Fuel_rem = Fuel_rem_base · f_shape                       (with geotextile)</code></pre>
+          <p>CO₂ from removal machinery:</p>
+          <pre><code>CO₂_rem_fuel = Fuel_rem · EF_diesel</code></pre>
+
+          <h4>9.2 Removed gravel mass &amp; transport</h4>
+          <pre><code>M_gravel_total = M_gravel_in + M_gravel_extra
+M_gravel_out   = M_gravel_total · f_removed_frac
+
+TKM_gravel_out = M_gravel_out · d_gravel_out
+CO₂_gravel_out = TKM_gravel_out · EF_trans</code></pre>
+          <p>
+            Additional soil stripping and outbound transport due to mixed soil (no geotextile) is added here as described in section 7.
+          </p>
+
+          <h3>10. Renaturalisation</h3>
+          <p>
+            Restoring the site requires returning and respreading soil on the fraction of the surface that is actually removed.
+          </p>
+          <pre><code>V_soil_in   = V_soil_out · f_removed_frac
+M_soil_in   = V_soil_in · ρ_soil
+TKM_soil_in = M_soil_in · d_soil_out</code></pre>
+          <p>CO₂ from inbound soil and respreading:</p>
+          <pre><code>CO₂_soil_trans_in = TKM_soil_in · EF_trans
+CO₂_soil_spread   = V_soil_in · F_soil_spread_m3 · EF_diesel</code></pre>
+          <p>
+            Additional inbound transport and respreading of replacement soil (no geotextile) is added here.
+          </p>
+
+          <h3>11. Gravel baseline: Phase Totals &amp; Overall Result</h3>
+          <p>Phase totals for the gravel baseline:</p>
+          <pre><code>CO₂_init   = construction phase (gravel + machinery)
+CO₂_soil   = soil stripping & outbound transport (base)
+CO₂_geo    = geotextile production & transport
+CO₂_maint  = maintenance (grader + gravel top-up)
+CO₂_rem    = removal (machinery + gravel out + extra soil out)
+CO₂_renat  = renaturalisation (soil in + extra soil in)</code></pre>
+          <p>Overall gravel baseline result:</p>
+          <pre><code>CO₂_total_gravel = CO₂_init
+                  + CO₂_soil
+                  + CO₂_geo
+                  + CO₂_maint
+                  + CO₂_rem
+                  + CO₂_renat</code></pre>
+          <p>
+            The key design choice is consistency: all scenarios are evaluated with the same physical structure and emission logic.
+            This makes the tool particularly suited to comparing alternatives (e.g. different surface systems or design choices)
+            rather than producing an official EPD for a single product.
+          </p>
+
+          <h3>12. EU-Track with Speedlock model (pre-release v0.5)</h3>
+
+          <h4>12.1 Geometry and tiling</h4>
+          <p>
+            EU-Track uses the same rectangle (L, W, A) as the gravel baseline. Two mat types are used:
+          </p>
+          <ul>
+            <li>Type&nbsp;1: 4×2 m (8 m² per mat)</li>
+            <li>Type&nbsp;2: 4×1 m (4 m² per mat)</li>
+          </ul>
+          <p>
+            The engine computes integer numbers N₁ and N₂ so that the nominal mat area
+          </p>
+          <pre><code>A_mats = N₁ · 8 m² + N₂ · 4 m²</code></pre>
+          <p>
+            covers at least A with limited over-coverage. The tiling strategy is simple and conservative; it is not an optimisation
+            over all possible patterns.
+          </p>
+
+          <h4>12.2 Material masses and embodied emissions</h4>
+          <p>
+            Each mat type has a nominal HDPE plate mass and a nominal stainless steel connector mass. Total HDPE and stainless mass
+            for the current surface are:
+          </p>
+          <pre><code>m_HDPE_total      = N₁ · m₁_HDPE      + N₂ · m₂_HDPE      [kg]
+m_stainless_total = N₁ · m₁_stainless + N₂ · m₂_stainless [kg]</code></pre>
+          <p>
+            Generic emission factors are used:
+          </p>
+          <pre><code>EF_HDPE_recycled [kg CO₂ / kg]
+EF_stainless     [kg CO₂ / kg]</code></pre>
+          <p>
+            One-off production emissions:
+          </p>
+          <pre><code>E_HDPE_prod      = m_HDPE_total      · EF_HDPE_recycled   [kg CO₂]
+E_stainless_prod = m_stainless_total · EF_stainless         [kg CO₂]</code></pre>
+
+          <h4>12.3 Long-distance logistics for stainless</h4>
+          <p>
+            Stainless connectors are assumed to be produced outside the project region (e.g. in China) and shipped to Europe via
+            a combination of rail, sea and road. The model uses mode shares and distances:
+          </p>
+          <pre><code>share_rail, share_sea, share_truck   (fractions, sum ≤ 1)
+d_rail_km, d_sea_km, d_truck_km      [km]
+EF_rail_tkm, EF_sea_tkm, EF_truck_tkm   [kg CO₂ / t·km]</code></pre>
+          <p>Stainless mass in tonnes:</p>
+          <pre><code>M_stainless_t = m_stainless_total / 1000 [t]</code></pre>
+          <p>Tonne-kilometres and emissions per mode:</p>
+          <pre><code>TKM_rail   = M_stainless_t · share_rail  · d_rail_km
+TKM_sea    = M_stainless_t · share_sea   · d_sea_km
+TKM_truck  = M_stainless_t · share_truck · d_truck_km
+
+E_rail   = TKM_rail  · EF_rail_tkm
+E_sea    = TKM_sea   · EF_sea_tkm
+E_truck  = TKM_truck · EF_truck_tkm
+
+E_logistics_stainless = E_rail + E_sea + E_truck</code></pre>
+
+          <h4>12.4 Lifetime and utilisation allocation</h4>
+          <p>
+            EU-Track is treated as a reusable asset with technical lifetime L_years (e.g. 15 years) and utilisation rate u (fraction
+            of time / projects in use, default 70%). For a project duration D_months:
+          </p>
+          <pre><code>f_alloc = min(1, D_months / (L_years · 12 · u))</code></pre>
+          <p>
+            Allocated embodied emissions:
+          </p>
+          <pre><code>E_embodied_alloc = f_alloc · (E_HDPE_prod + E_stainless_prod + E_logistics_stainless)</code></pre>
+
+          <h4>12.5 Site transport and handling</h4>
+          <p>
+            Mats are transported to and from the site using road freight. Tonne-kilometres are calculated from the total mat mass
+            M_mats_total = (m_HDPE_total + m_stainless_total)/1000 [t], the site distance d_site_km and the same EF_trans factor:
+          </p>
+          <pre><code>TKM_site         = M_mats_total · d_site_km
+E_site_transport = TKM_site · EF_trans</code></pre>
+          <p>
+            Installation and removal require lifting and handling equipment. Fuel is modelled via per-m² diesel factors for install
+            and removal:
+          </p>
+          <pre><code>F_install_l_per_m2, F_removal_l_per_m2   [l / m²]</code></pre>
+          <p>Total machinery fuel:</p>
+          <pre><code>F_machinery_total_l = (F_install_l_per_m2 + F_removal_l_per_m2) · A_mats</code></pre>
+          <p>and emissions:</p>
+          <pre><code>E_machinery_EUT = F_machinery_total_l · EF_diesel</code></pre>
+
+          <h4>12.6 Phase mapping and EU-Track total</h4>
+          <p>
+            For comparison with gravel, EU-Track emissions are mapped to analogous phases:
+          </p>
+          <ul>
+            <li><strong>Construction / embodied</strong> – allocated embodied emissions E_embodied_alloc</li>
+            <li><strong>Transport to site</strong> – mats site transport E_site_transport</li>
+            <li><strong>Construction machinery</strong> – installation &amp; removal machinery E_machinery_EUT</li>
+            <li><strong>Maintenance</strong> – light diesel-based cleaning during use (defaults: 0.005 l/m² per cleaning, 0.5 cleanings/month)</li>
+            <li><strong>Removal</strong> – rough cleaning and lifting/loading of mats at project end (default 0.02 l/m²)</li>
+          </ul>
+          <p>
+            No gravel maintenance or renaturalisation phases are required because the mat system is lifted and reused elsewhere.
+          </p>
+          <p>Total EU-Track result:</p>
+          <pre><code>CO₂_total_EUTrack = E_embodied_alloc
+                   + E_site_transport
+                   + E_machinery_EUT
+                   + E_maint_kg
+                   + E_removal_kg</code></pre>
+          <p>
+            Normalisation by area gives kg CO₂/m² for EU-Track, which is directly compared to the gravel baseline.
+          </p>
+
+          <h3>13. Comparison, validation &amp; limitations</h3>
+          <ul>
+            <li>
+              <strong>Comparison:</strong> All systems use the same geometry, duration and fuel/transport factors. Gravel is explicitly
+              treated as the baseline; EU-Track is shown with absolute t CO₂ and Δ vs gravel (% and t).
+            </li>
+            <li>
+              <strong>Validation:</strong> The gravel model follows standard LCA practice for temporary works (material + transport +
+              machinery). EU-Track mirrors this structure but allocates embodied emissions over lifetime. The advanced parameters and
+              this expert section are sufficient to independently reconstruct the model.
+            </li>
+            <li>
+              <strong>Limitations:</strong> Emission factors and distances are generic central-European values, not supplier-specific
+              guarantees. Costs, schedule effects, safety and environmental co-benefits (e.g. reduced soil damage) are out of scope.
+              For critical projects, users should replace defaults with project-specific data and/or perform a full LCA.
+            </li>
+          </ul>
+
+          <hr style="margin:2rem 0;">
+
+          <!-- ====================== -->
+          <!-- GERMAN VERSION (FULL) -->
+          <!-- ====================== -->
+
+          <h2>Experten-Methodik &amp; Annahmen</h2>
+          <p><strong>Methodenversion:</strong> CO2_calculator_v0.5 (gravel-engine-v0.5 + eutrack-engine-v0.5) — Letzte Aktualisierung: 11.12.2025</p>
+
+          <p>
+            Dieser Anhang erklärt, wie das CO₂-Modell für temporäre Flächen funktioniert. Kies wird als konventionelle Referenz
+            (Baseline) behandelt, EU-Track mit Speedlock als wiederverwendbare Alternative mit HDPE-Matten und Edelstahlverbindern.
+            Alle Systeme teilen sich Geometrie, Phasenstruktur und zentrale Annahmen, damit Ergebnisse vergleichbar sind.
+          </p>
+
+          <h3>1. Ziel &amp; Geltungsbereich des Modells</h3>
+          <p>
+            Der Rechner schätzt die Treibhausgasemissionen (CO₂) für eine einzelne rechteckige temporäre Fläche ab, wobei eine
+            Kiesstraße oder -fläche als Baseline-Design verwendet wird:
+          </p>
+          <ul>
+            <li>Länge L [m]</li>
+            <li>Breite W [m]</li>
+            <li>Kiesdicke T [cm]</li>
+            <li>Nutzungsdauer D [Monate]</li>
+          </ul>
+          <p>
+            Alle alternativen Systeme (z. B. EU-Track mit Speedlock) nutzen dieselbe Geometrie und Projektdauer und werden auf
+            dieselben Bau-, Nutzungs- und Rückbauphasen abgebildet, sodass sie direkt mit der Kies-Baseline vergleichbar sind.
+          </p>
+          <p>
+            Das Modell betrachtet sechs Phasen:
+          </p>
+          <ol>
+            <li>Initialer Bau – Produktion, Transport und Maschinen (Kies bzw. alternatives System)</li>
+            <li>Bodenarbeiten (Basis) – Oberbodenabtrag und Abtransport</li>
+            <li>Geotextil (optional) – Material und Transport</li>
+            <li>Instandhaltung – Planiergänge und Nachschüttung (nur Kies-Baseline)</li>
+            <li>Rückbau – Abziehen und Abtransport von Kies, zusätzlicher Boden, wo relevant</li>
+            <li>Renaturierung – Rückführung und Verteilen des Bodens</li>
+          </ol>
+          <p>
+            Es handelt sich um ein aktivitätsbasiertes Modell: Zuerst werden physische Größen (Volumina, Massen, Lkw-Tonnenkilometer,
+            Maschinenkraftstoff) berechnet und anschließend mit Emissionsfaktoren multipliziert:
+          </p>
+          <ul>
+            <li>Diesel: EF_diesel [kg CO₂ / l]</li>
+            <li>Lkw-Transport: EF_trans [kg CO₂ / t·km]</li>
+            <li>Gesteinskörnungen: EF_gravel_prod [kg CO₂ / t] (für Primär-, Wiederverwendungs- und Recyclingströme)</li>
+            <li>Geotextil: EF_geo_prod [kg CO₂ / kg]</li>
+          </ul>
+          <p>
+            Diese Faktoren sind in den erweiterten Einstellungen konfigurierbar. Die Standardwerte sind mittlere mitteleuropäische
+            Werte, abgeleitet aus LCAs und offiziellen Leitfäden.
+          </p>
+
+          <h3>2. Geometrie, Flächentyp &amp; Formfaktor</h3>
+
+          <h4>2.1 Rechteckige Grundfläche</h4>
+          <p>Das Modell geht von einer einzelnen Rechtecksfläche aus:</p>
+          <pre><code>Fläche A        = L · W              [m²]
+Kies T_m        = T / 100            [m]
+Boden T_soil_m  = T_soil / 100       [m]</code></pre>
+          <p>Alle Volumina (Kies, abgetragener Boden, Mischboden) sind proportional zu A.</p>
+
+          <h4>2.2 Flächentyp: Straße vs. Platz</h4>
+          <p>Intern klassifiziert der Rechner die Fläche als:</p>
+          <ul>
+            <li><strong>Straße</strong> – lange, schlanke Geometrien</li>
+            <li><strong>Platz</strong> – annähernd quadratische Flächen (Lagerplätze, Plattformen, Baustelleneinrichtungsflächen)</li>
+          </ul>
+          <p>Seitenverhältnis:</p>
+          <pre><code>r = max(L, W) / min(L, W)</code></pre>
+          <p>Im automatischen Modus (ohne manuelle Übersteuerung) gilt:</p>
+          <pre><code>wenn r ≥ 5  ⇒ Straßentyp
+wenn r &lt; 5  ⇒ Platztyp</code></pre>
+          <p>
+            Der Nutzer kann „Straße“ oder „Platz“ manuell setzen; dies überschreibt die automatische Klassifikation.
+          </p>
+
+          <h4>2.3 Formfaktor für Maschinen</h4>
+          <p>
+            Kurze, eher quadratische Plätze verursachen mehr unproduktive Maschinenzeiten (Wenden, Rückwärtsfahren, kurze Bahnen)
+            als lange, gerade Straßen. Dies wird über einen Formfaktor f_shape abgebildet, der auf alle flächenbasierten
+            Maschinenkraftstoffe (Bau, Instandhaltung, Rückbau) angewendet wird – nicht jedoch auf Materialproduktion oder Lkw-Transport.
+          </p>
+          <pre><code>wenn Flächentyp = Straße:
+    f_shape = 1.00   (kein Zuschlag)
+
+wenn Flächentyp = Platz:
+    f_shape = 1.25   (bis zu +25 % Kraftstoff vs. lange Straße)</code></pre>
+          <p>
+            Dies ist eine bewusst einfache Darstellung von Wende- und Effizienzverlusten: Plätze können 20–30 % mehr Maschinenstunden
+            pro m² erfordern als sehr lange, gerade Straßen.
+          </p>
+
+          <h3>3. Emissionsfaktoren &amp; Standardwerte</h3>
+
+          <h4>3.1 Diesel (EF_diesel)</h4>
+          <p><strong>Standard:</strong> EF_diesel ≈ 2,68 kg CO₂ / l</p>
+          <p>
+            Dies ist ein gängiger Wert in nationalen THG-Leitfäden für fossilen Dieselkraftstoff. Leitfäden wie „Measuring emissions“
+            (Neuseeland) und mehrere europäische Inventare verwenden ~2,65–2,70 kg CO₂-eq/l, inklusive Verbrennung und vorgelagerten
+            Emissionen.
+          </p>
+
+          <h4>3.2 Lkw-Transport (EF_trans)</h4>
+          <p><strong>Standard:</strong> EF_trans ≈ 0,10 kg CO₂ / t·km</p>
+          <p>
+            Europäische Richtwerte für ausgelastete Schwerlast-Lkw liegen typischerweise im Bereich von 50–70 g CO₂ pro Tonnenkilometer
+            für effiziente Verkehre. Das Tool verwendet 0,10 kg CO₂/t·km als konservativen Standard, der unvollständige Auslastung,
+            Rückfahrten und ältere Fahrzeuge berücksichtigt.
+          </p>
+
+          <h4>3.3 Produktion von Gesteinskörnungen (EF_gravel_prod)</h4>
+          <p><strong>Standard (Primärmaterial):</strong> EF_gravel_prod ≈ 3 kg CO₂ / t</p>
+          <p>
+            Veröffentlichte LCAs für gebrochene Gesteinskörnungen liegen häufig zwischen ~2 und 4,5 kg CO₂-eq/t – abhängig von
+            Gesteinsart, Sprengaufwand, Strommix und innerbetrieblichem Transport. Eine mittlere Annahme von ~3 kg CO₂/t wird hier
+            für Primärmaterial verwendet; Wiederverwendungs- und Recyclingströme haben niedrigere Standardwerte, im Einklang mit
+            den im Quellenabschnitt genannten Studien.
+          </p>
+
+          <h4>3.4 Geotextilproduktion (EF_geo_prod)</h4>
+          <p><strong>Standard:</strong> EF_geo_prod ≈ 4 kg CO₂ / kg</p>
+          <p>
+            Polypropylenharz (PP) selbst liegt typischerweise bei ~1,6–1,8 kg CO₂-eq/kg am Polymerwerkstor. Fertige
+            Vliesgeotextilien beinhalten zusätzliche Faserverarbeitung, Verfestigung und ggf. Additive. Werte von ~3–5 kg CO₂-eq/kg
+            „cradle-to-gate“ sind plausibel; 4 kg CO₂/kg wird als vorsichtiger Standard angesetzt. Alle Standardwerte sollten bei
+            projektspezifischen Daten (z. B. Lieferanten-EPDs, Fuhrparkdaten) überschrieben werden.
+          </p>
+
+          <h3>4. Kies: Volumina, Massen &amp; Baukraftstoff</h3>
+
+          <h4>4.1 Anfangsvolumen &amp; -masse</h4>
+          <pre><code>V_gravel    = A · T_m                   [m³]
+M_gravel_in = V_gravel · ρ_gravel       [t]</code></pre>
+          <p>mit ρ_gravel [t/m³] (Standard ≈ 1,8 t/m³).</p>
+
+          <h4>4.2 Transport des Kieses zur Baustelle</h4>
+          <pre><code>TKM_gravel_in   = M_gravel_in · d_gravel_in    [t·km]
+CO₂_gravel_prod = M_gravel_in · EF_gravel_prod [kg]
+CO₂_gravel_in   = TKM_gravel_in · EF_trans     [kg]</code></pre>
+
+          <h4>4.3 Bau-Maschinenkraftstoff (flächenbasiert)</h4>
+          <p>Nutzereingabe:</p>
+          <pre><code>F_build_km = Baukraftstoff [l / km]
+             (pro 2,5 m Arbeitsbreite)</code></pre>
+          <p>Interpretation:</p>
+          <pre><code>W_ref_build = 2,5 m  (typische Dozer-/Walzenbreite)
+F_build_m2  = F_build_km / (1000 · W_ref_build)
+            = F_build_km / 2500        [l / m²]</code></pre>
+          <p>Gesamter Baukraftstoff:</p>
+          <pre><code>Fuel_build      = A · F_build_m2 · f_shape      [l]
+CO₂_build_mach  = Fuel_build · EF_diesel        [kg]</code></pre>
+          <p>Emissionen der Bauphase:</p>
+          <pre><code>CO₂_init = CO₂_gravel_prod
+         + CO₂_gravel_in
+         + CO₂_build_mach</code></pre>
+
+          <h3>5. Bodenarbeiten (Basisfall)</h3>
+
+          <h4>5.1 Bodenabtrag</h4>
+          <pre><code>V_soil_out   = A · T_soil_m             [m³]
+M_soil_out   = V_soil_out · ρ_soil      [t]
+TKM_soil_out = M_soil_out · d_soil_out  [t·km]</code></pre>
+          <p>CO₂ aus Abtrag und Abtransport:</p>
+          <pre><code>CO₂_soil_strip     = V_soil_out · F_soil_strip_m3 · EF_diesel
+CO₂_soil_trans_out = TKM_soil_out · EF_trans
+
+CO₂_soil_base = CO₂_soil_strip + CO₂_soil_trans_out</code></pre>
+
+          <h3>6. Geotextil mit Randumschlag</h3>
+
+          <h4>6.1 Motivation für den Randumschlag</h4>
+          <p>
+            In der Praxis wird Geotextil bei temporären Kiesflächen häufig an den Seiten leicht hochgezogen:
+          </p>
+          <ul>
+            <li>um Kies zu halten und seitliche Verluste in den Bankettboden zu reduzieren,</li>
+            <li>um Kantenabtrag und Vermischung zu verringern,</li>
+            <li>um die Kante der Konstruktion zu stabilisieren.</li>
+          </ul>
+          <p>
+            Das Tool erlaubt die Eingabe einer Umschlaghöhe (SideWrap_cm) und berechnet daraus die zusätzliche Geotextilfläche.
+          </p>
+
+          <h4>6.2 Grundfläche und Randumschlag</h4>
+          <pre><code>A_geo_base = A                     [m²]
+h_wrap     = SideWrap_cm / 100     [m]</code></pre>
+          <p>Die Randfläche hängt vom Flächentyp ab:</p>
+          <p><strong>Straße: nur Längsseiten mit Umschlag</strong></p>
+          <pre><code>A_geo_sides = 2 · L · h_wrap</code></pre>
+          <p><strong>Platz: alle vier Seiten mit Umschlag</strong></p>
+          <pre><code>A_geo_sides = 2 · (L + W) · h_wrap</code></pre>
+          <p>Geotextilfläche vor Überlappung:</p>
+          <pre><code>A_geo_raw = A_geo_base + A_geo_sides</code></pre>
+          <p>Mit Überlappung und optionalem Ein-/Ausschalten:</p>
+          <pre><code>A_geo = A_geo_raw · (1 + f_overlap / 100) · UsageGeo</code></pre>
+
+          <h4>6.3 Geotextilmasse, Produktion &amp; Transport</h4>
+          <pre><code>M_geo         = A_geo · m_geo_areal        [kg]
+CO₂_geo_prod  = M_geo · EF_geo_prod         [kg]
+CO₂_geo_trans = (M_geo / 1000) · d_geo · EF_trans
+
+CO₂_geo = CO₂_geo_prod + CO₂_geo_trans</code></pre>
+          <p>
+            Modellwahl: der Umschlag an allen vier Seiten bei Plätzen spiegelt gängige Praxis für Lager- und Plattformflächen wider,
+            während bei Straßen üblicherweise nur die Längsseiten einen Umschlag benötigen.
+          </p>
+
+          <h3>7. Kein Geotextil: Durchmischung &amp; zusätzlicher Boden</h3>
+          <p>
+            Ohne Trennlage wird Kies im Laufe der Zeit – insbesondere bei hoher Belastung und Nässe – in den Untergrund eingearbeitet.
+            Es entsteht eine Mischzone, die am Ende der Nutzungszeit ggf. ausgebaut und ersetzt werden muss.
+          </p>
+          <p>Das Modell nutzt drei Parameter (nur im „kein Geotextil“-Fall):</p>
+          <ul>
+            <li>DeltaT_mixed_no_geo [cm] – zusätzliche Mischbodendicke</li>
+            <li>f_soil_replace_no_geo [%] – Anteil dieses Mischbodens, der ersetzt werden muss</li>
+            <li>k_removal_no_geo [-] – Faktor auf Rückbaukraftstoff ohne Geotextil</li>
+          </ul>
+          <p>Skalierung nach Projektdauer und Nutzungsfall:</p>
+          <pre><code>f_duration = min(1, D / D_ref)
+
+DeltaT_eff_cm = DeltaT_mixed_no_geo · f_usecase_depth · f_duration
+f_replace_eff = f_soil_replace_no_geo · f_usecase_replace · f_duration</code></pre>
+          <p>Effektives zusätzliches Mischbodenvolumen (auf dem entferntem Flächenanteil):</p>
+          <pre><code>V_soil_mixed   = A · (DeltaT_eff_cm / 100) · f_removed_frac
+V_soil_replace = V_soil_mixed · (f_replace_eff / 100)</code></pre>
+          <p>
+            Dieser zusätzliche Boden durchläuft dieselbe Maschinen- und Transportlogik wie der Basisboden: zusätzlicher Abtrag,
+            Abtransport und Wiedereinbau; er wird den Rückbau- und Renaturierungsphasen zugeordnet.
+          </p>
+
+          <h3>8. Instandhaltung (Planieren &amp; Nachschüttung)</h3>
+
+          <h4>8.1 Planierkraftstoff</h4>
+          <p>Der Nutzer gibt den Kraftstoffbedarf je Planiergang und effektiver Schildbreite ein.</p>
+          <pre><code>F_maint_cycle = Planierkraftstoff je Gang [l / km · Gang]
+grader_width  = Arbeitsbreite [m]</code></pre>
+          <p>Umrechnung in l/m²:</p>
+          <pre><code>F_maint_m2 = F_maint_cycle / (1000 · grader_width)   [l / m²]</code></pre>
+          <p>Gesamter Planierkraftstoff:</p>
+          <pre><code>Fuel_maint      = A · F_maint_m2 · N_maint · D · f_shape
+CO₂_maint_fuel  = Fuel_maint · EF_diesel</code></pre>
+
+          <h4>8.2 Kies-Nachschüttung</h4>
+          <p>
+            Um Verlust und Spurrinnenbildung abzubilden, fügt das Modell pro Monat einen Anteil der ursprünglichen Kiesmenge hinzu:
+          </p>
+          <pre><code>M_gravel_extra = M_gravel_in · (p_extra / 100) · D</code></pre>
+          <p>Zusätzliche Kiesproduktion und -transport:</p>
+          <pre><code>CO₂_extra_prod  = M_gravel_extra · EF_gravel_prod
+CO₂_extra_trans = M_gravel_extra · d_gravel_in · EF_trans
+
+CO₂_maint = CO₂_maint_fuel + CO₂_extra_prod + CO₂_extra_trans</code></pre>
+
+          <h3>9. Rückbau</h3>
+
+          <h4>9.1 Flächenbasierter Rückbaukraftstoff</h4>
+          <pre><code>F_rem_km  = Rückbaukraftstoff [l / km]
+            (pro 2,5 m Streifen)
+
+W_ref_rem = 2,5 m
+F_rem_m2  = F_rem_km / (1000 · W_ref_rem)
+          = F_rem_km / 2500      [l / m²]</code></pre>
+          <p>Nur ein Teil der Fläche wird ggf. vollständig zurückgebaut:</p>
+          <pre><code>f_removed_frac = f_removed / 100</code></pre>
+          <p>Baseline-Rückbaukraftstoff:</p>
+          <pre><code>Fuel_rem_base = A · F_rem_m2 · f_removed_frac</code></pre>
+          <p>Kraftstofffaktor ohne Geotextil:</p>
+          <pre><code>Fuel_rem = Fuel_rem_base · k_removal_no_geo · f_shape   (ohne Geotextil)
+Fuel_rem = Fuel_rem_base · f_shape                       (mit Geotextil)</code></pre>
+          <p>CO₂ aus Rückbau-Maschinen:</p>
+          <pre><code>CO₂_rem_fuel = Fuel_rem · EF_diesel</code></pre>
+
+          <h4>9.2 Entfernte Kiesmasse &amp; Transport</h4>
+          <pre><code>M_gravel_total = M_gravel_in + M_gravel_extra
+M_gravel_out   = M_gravel_total · f_removed_frac
+
+TKM_gravel_out = M_gravel_out · d_gravel_out
+CO₂_gravel_out = TKM_gravel_out · EF_trans</code></pre>
+          <p>
+            Zusätzlicher Bodenabtrag und Abtransport durch Mischboden (ohne Geotextil) werden hier gemäß Abschnitt 7 ergänzt.
+          </p>
+
+          <h3>10. Renaturierung</h3>
+          <p>
+            Zur Wiederherstellung der Fläche wird Boden auf dem tatsächlich zurückgebauten Flächenanteil zurückgeführt
+            und verteilt.
+          </p>
+          <pre><code>V_soil_in   = V_soil_out · f_removed_frac
+M_soil_in   = V_soil_in · ρ_soil
+TKM_soil_in = M_soil_in · d_soil_out</code></pre>
+          <p>CO₂ aus Bodentransport und Wiedereinbau:</p>
+          <pre><code>CO₂_soil_trans_in = TKM_soil_in · EF_trans
+CO₂_soil_spread   = V_soil_in · F_soil_spread_m3 · EF_diesel</code></pre>
+          <p>
+            Zusätzlicher Boden (Ersatz für Mischboden ohne Geotextil) wird analog einbezogen.
+          </p>
+
+          <h3>11. Kies-Baseline: Phasensummen &amp; Gesamtwert</h3>
+          <p>Phasensummen für die Kies-Baseline:</p>
+          <pre><code>CO₂_init   = Bauphase (Kies + Maschinen)
+CO₂_soil   = Bodenabtrag & Abtransport (Basis)
+CO₂_geo    = Geotextilproduktion & -transport
+CO₂_maint  = Instandhaltung (Planieren + Nachschüttung)
+CO₂_rem    = Rückbau (Maschinen + Kiesabtransport + Zusatzboden)
+CO₂_renat  = Renaturierung (Bodenrückführung + Zusatzboden)</code></pre>
+          <p>Gesamtwert für die Kies-Baseline:</p>
+          <pre><code>CO₂_total_gravel = CO₂_init
+                  + CO₂_soil
+                  + CO₂_geo
+                  + CO₂_maint
+                  + CO₂_rem
+                  + CO₂_renat</code></pre>
+          <p>
+            Die zentrale Designentscheidung ist Konsistenz: Alle Szenarien werden mit derselben physikalischen Struktur
+            und Emissionslogik bewertet. Das Tool eignet sich daher besonders für Vergleiche von Alternativen (z. B. unterschiedliche
+            Flächenaufbauten), weniger für offizielle EPDs eines Einzelprodukts.
+          </p>
+
+          <h3>12. EU-Track mit Speedlock-Modell (Vorabversion v0.5)</h3>
+
+          <h4>12.1 Geometrie und Verlegung</h4>
+          <p>
+            EU-Track nutzt dieselbe Rechtecksfläche (L, W, A) wie die Kies-Baseline. Es werden zwei Mattentypen verwendet:
+          </p>
+          <ul>
+            <li>Typ&nbsp;1: 4×2 m (8 m² pro Matte)</li>
+            <li>Typ&nbsp;2: 4×1 m (4 m² pro Matte)</li>
+          </ul>
+          <p>
+            Die Engine berechnet ganzzahlige Stückzahlen N₁ und N₂, sodass die nominelle Mattenfläche
+          </p>
+          <pre><code>A_mats = N₁ · 8 m² + N₂ · 4 m²</code></pre>
+          <p>
+            A mindestens abdeckt, mit begrenzter Überdeckung. Die Verlege-Logik ist bewusst einfach und konservativ und optimiert
+            nicht über alle möglichen Muster.
+          </p>
+
+          <h4>12.2 Materialmassen und verkörperte Emissionen</h4>
+          <p>
+            Jeder Mattentyp hat eine Nennmasse für die HDPE-Platte und eine Nennmasse für Edelstahlverbinder. Gesamtmassen
+            für die aktuelle Fläche:
+          </p>
+          <pre><code>m_HDPE_total      = N₁ · m₁_HDPE      + N₂ · m₂_HDPE      [kg]
+m_stainless_total = N₁ · m₁_stainless + N₂ · m₂_stainless [kg]</code></pre>
+          <p>Generische Emissionsfaktoren:</p>
+          <pre><code>EF_HDPE_recycled [kg CO₂ / kg]
+EF_stainless     [kg CO₂ / kg]</code></pre>
+          <p>Einmalige Produktionsemissionen:</p>
+          <pre><code>E_HDPE_prod      = m_HDPE_total      · EF_HDPE_recycled   [kg CO₂]
+E_stainless_prod = m_stainless_total · EF_stainless         [kg CO₂]</code></pre>
+
+          <h4>12.3 Langstreckenlogistik für Edelstahl</h4>
+          <p>
+            Edelstahlverbinder werden als außerhalb der Projektregion gefertigt (z. B. in China) und mit einer Kombination
+            aus Schiene, Schiff und Lkw nach Europa transportiert. Das Modell nutzt Modalanteile und Distanzen:
+          </p>
+          <pre><code>share_rail, share_sea, share_truck   (Anteile, Summe ≤ 1)
+d_rail_km, d_sea_km, d_truck_km      [km]
+EF_rail_tkm, EF_sea_tkm, EF_truck_tkm   [kg CO₂ / t·km]</code></pre>
+          <p>Edelstahlmasse in Tonnen:</p>
+          <pre><code>M_stainless_t = m_stainless_total / 1000 [t]</code></pre>
+          <p>Tonnenkilometer und Emissionen je Modus:</p>
+          <pre><code>TKM_rail   = M_stainless_t · share_rail  · d_rail_km
+TKM_sea    = M_stainless_t · share_sea   · d_sea_km
+TKM_truck  = M_stainless_t · share_truck · d_truck_km
+
+E_rail   = TKM_rail  · EF_rail_tkm
+E_sea    = TKM_sea   · EF_sea_tkm
+E_truck  = TKM_truck · EF_truck_tkm
+
+E_logistics_stainless = E_rail + E_sea + E_truck</code></pre>
+
+          <h4>12.4 Lebensdauer- und Auslastungsallokation</h4>
+          <p>
+            EU-Track wird als wiederverwendbares Asset mit technischer Lebensdauer L_years (z. B. 15 Jahre) und Auslastung u
+            (Anteil Nutzung / Projekte, Standard 70 %) modelliert. Für eine Projektdauer D_months:
+          </p>
+          <pre><code>f_alloc = min(1, D_months / (L_years · 12 · u))</code></pre>
+          <p>Zugeordnete verkörperte Emissionen:</p>
+          <pre><code>E_embodied_alloc = f_alloc · (E_HDPE_prod + E_stainless_prod + E_logistics_stainless)</code></pre>
+
+          <h4>12.5 Baustellentransport und Handling</h4>
+          <p>
+            Die Matten werden zur und von der Baustelle per Straße transportiert. Tonnenkilometer werden aus der Gesamtmasse
+            M_mats_total = (m_HDPE_total + m_stainless_total)/1000 [t], der Baustellendistanz d_site_km und EF_trans berechnet:
+          </p>
+          <pre><code>TKM_site         = M_mats_total · d_site_km
+E_site_transport = TKM_site · EF_trans</code></pre>
+          <p>
+            Verlegung und Rückbau erfordern Hebe- und Handhabungsgeräte. Der Dieselbedarf wird über m²-Werte für Verlegung und
+            Rückbau modelliert:
+          </p>
+          <pre><code>F_install_l_per_m2, F_removal_l_per_m2   [l / m²]</code></pre>
+          <p>Gesamter Maschinenkraftstoff:</p>
+          <pre><code>F_machinery_total_l = (F_install_l_per_m2 + F_removal_l_per_m2) · A_mats</code></pre>
+          <p>und daraus resultierende Emissionen:</p>
+          <pre><code>E_machinery_EUT = F_machinery_total_l · EF_diesel</code></pre>
+
+          <h4>12.6 Phasenzuordnung und EU-Track-Gesamtwert</h4>
+          <p>
+            Zur Vergleichbarkeit mit Kies werden die Emissionen von EU-Track in analoge Phasen gruppiert:
+          </p>
+          <ul>
+            <li><strong>Bau / verkörpert</strong> – zugeordnete verkörperte Emissionen E_embodied_alloc</li>
+            <li><strong>Transport zur Baustelle</strong> – Matten-Transport E_site_transport</li>
+            <li><strong>Baumaschinen</strong> – Verlegung &amp; Rückbau E_machinery_EUT</li>
+            <li><strong>Instandhaltung</strong> – leichte Diesel-basierte Reinigung während der Nutzung (Standard: 0,005 l/m² je Reinigung, 0,5 Reinigungen/Monat)</li>
+            <li><strong>Rückbau</strong> – grobe Reinigung und Heben/Laden der Matten am Projektende (Standard 0,02 l/m²)</li>
+          </ul>
+          <p>
+            In diesem Vorabmodell v0.5 entfallen Kies-Instandhaltung, Ausbau und Renaturierung, da das Matten-System wiederverwendet wird; leichte Reinigungen und Rückbau werden jedoch dieselbasiert berücksichtigt.
+          </p>
+          <p>Gesamtwert für EU-Track:</p>
+          <pre><code>CO₂_total_EUTrack = E_embodied_alloc
+                   + E_site_transport
+                   + E_machinery_EUT
+                   + E_maint_kg
+                   + E_removal_kg</code></pre>
+          <p>
+            Durch Division durch die Fläche ergibt sich der Wert in kg CO₂/m², der direkt mit der Kies-Baseline verglichen wird.
+          </p>
+
+          <h3>13. Vergleich, Validierung &amp; Einschränkungen</h3>
+          <ul>
+            <li>
+              <strong>Vergleich:</strong> Alle Systeme nutzen dieselbe Geometrie, Dauer sowie Diesel- und Transportfaktoren.
+              Kies wird explizit als Baseline behandelt; EU-Track wird mit absoluten t CO₂ und Δ vs. Kies (% und t) dargestellt.
+            </li>
+            <li>
+              <strong>Validierung:</strong> Das Kiesmodell folgt gängiger LCA-Praxis für temporäre Maßnahmen (Material + Transport +
+              Maschinen). EU-Track spiegelt diese Struktur wider, verteilt verkörperte Emissionen aber über die Lebensdauer.
+              Die erweiterten Parameter und dieser Anhang reichen aus, um das Modell unabhängig nachzuvollziehen.
+            </li>
+            <li>
+              <strong>Einschränkungen:</strong> Emissionsfaktoren und Distanzen sind generische mitteleuropäische Werte und keine
+              lieferantenspezifischen Zusicherungen. Kosten, Terminwirkungen, Sicherheit und ökologische Zusatznutzen (z. B. geringere
+              Bodenschädigung) sind nicht abgebildet. Für kritische Projekte sollten Standardwerte durch projektspezifische Daten
+              ersetzt und ggf. vollständige LCAs durchgeführt werden.
+            </li>
+          </ul>
+
+        </div>
+      </div>
+      <div class="card" style="margin-top:1rem;">
+        <div class="section-title" data-i18n="section.feedback">
+          Feedback
+        </div>
+        <div class="muted" style="margin-bottom:0.4rem;" data-i18n="feedback.help">
+          Help us improve this comparison tool. Your feedback is logged together with basic, anonymised scenario metadata.
+        </div>
+        <div class="field">
+          <label for="feedback_text" data-i18n="feedback.text.label">Your feedback (ideas, issues, suggestions)</label>
+          <textarea id="feedback_text" rows="3" placeholder="Describe what worked well, what did not, or what you would like to see improved." data-i18n-placeholder="feedback.text.placeholder"></textarea>
+        </div>
+        <div class="field" style="margin-top:0.3rem;">
+          <label for="feedback_email" data-i18n="feedback.email.label">Optional email (if you would like us to contact you)</label>
+          <input id="feedback_email" type="email" placeholder="you@example.com (optional)" data-i18n-placeholder="feedback.email.placeholder">
+        </div>
+        <div style="margin-top:0.4rem;">
+          <button id="feedback_submit_btn" class="btn btn-primary pill-button" data-i18n="feedback.button.submit">Send feedback</button>
+        </div>
+        <div class="muted" style="margin-top:0.25rem;" data-i18n="feedback.note">
+          Note: In this version, feedback is only stored locally (console) for testing. No data is sent to any server.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="engine.gravel.js"></script>
+  <script src="engine.eutrack.js"></script>
+  <script src="engine.systems.js"></script>
+  <script src="i18n.js"></script>
+
+  <!-- PDF generation libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
